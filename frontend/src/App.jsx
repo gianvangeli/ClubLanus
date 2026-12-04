@@ -266,7 +266,7 @@ export default function App() {
             <Route
               path="/admin/estadisticas-partido"
               element={
-                <ProtectedRoute roles={CUERPO_TECNICO}>
+                <ProtectedRoute roles={CUERPO_TECNICO} requiere="ve_estadisticas">
                   <EstadisticasPartido />
                 </ProtectedRoute>
               }
@@ -274,7 +274,7 @@ export default function App() {
             <Route
               path="/admin/estadisticas-partido/:id"
               element={
-                <ProtectedRoute roles={CUERPO_TECNICO}>
+                <ProtectedRoute roles={CUERPO_TECNICO} requiere="ve_estadisticas">
                   <EstadisticasPartidoDetalle />
                 </ProtectedRoute>
               }

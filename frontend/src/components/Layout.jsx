@@ -39,9 +39,11 @@ export default function Layout() {
               <NavLink to="/admin/biblioteca" className="navbar-link">
                 Biblioteca
               </NavLink>
-              <NavLink to="/admin/estadisticas-partido" className="navbar-link">
-                Estadísticas
-              </NavLink>
+              {usuario?.ve_estadisticas !== false && (
+                <NavLink to="/admin/estadisticas-partido" className="navbar-link">
+                  Estadísticas
+                </NavLink>
+              )}
               <NavLink to="/entrenamientos" className="navbar-link">
                 Entrenamientos
               </NavLink>

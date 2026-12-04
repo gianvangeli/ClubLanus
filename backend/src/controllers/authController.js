@@ -9,6 +9,9 @@ const registrarStaff = async (req, res) => {
   try {
     const { nombre, email, password, rol } = req.body;
     const rolesValidos = ["admin", "entrenador", "preparador_fisico"];
+    // Permiso independiente del rol (ver migración 060) — por default todo
+    // cuerpo técnico nuevo ve Estadísticas, salvo que se indique lo contrario.
+    const veEstadisticas = req.body.ve_estadisticas === false ? false : true;
 
     if (!nombre || !email || !password || !rol) {
       return res.status(400).json({ message: "Faltan datos obligatorios" });
@@ -30,8 +33,8 @@ const registrarStaff = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const [result] = await db.query(
-      "INSERT INTO usuarios (nombre, email, password, rol) VALUES (?, ?, ?, ?)",
-      [nombre, email, hashedPassword, rol]
+      "INSERT INTO usuarios (nombre, email, password, rol, ve_estadisticas) VALUES (?, ?, ?, ?, ?)",
+      [nombre, email, hashedPassword, rol, veEstadisticas]
     );
 
     res.status(201).json({
@@ -72,6 +75,7 @@ const login = async (req, res) => {
         id: usuario.id,
         email: usuario.email,
         rol: usuario.rol,
+        ve_estadisticas: !!usuario.ve_estadisticas,
       },
       process.env.JWT_SECRET,
       { expiresIn: "2h" }
@@ -85,6 +89,7 @@ const login = async (req, res) => {
         nombre: usuario.nombre,
         email: usuario.email,
         rol: usuario.rol,
+        ve_estadisticas: !!usuario.ve_estadisticas,
       },
     });
   } catch (error) {
