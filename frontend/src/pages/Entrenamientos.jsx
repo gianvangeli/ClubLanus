@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { useTemporada } from '../context/TemporadaContext'
 import api, { API_BASE, extraerError } from '../api/client'
 import YouTubePlayer from '../components/YouTubePlayer'
 import { extraerIdYouTube } from '../utils/youtube'
@@ -61,6 +62,7 @@ export default function Entrenamientos() {
 
 function AgendaDiaria() {
   const { esCuerpoTecnico } = useAuth()
+  const { temporadaId } = useTemporada()
   const [sesiones, setSesiones] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
@@ -68,13 +70,13 @@ function AgendaDiaria() {
   const cargar = () => {
     setCargando(true)
     api
-      .get('/entrenamientos')
+      .get('/entrenamientos', { params: { temporada_id: temporadaId } })
       .then(({ data }) => setSesiones(data))
       .catch((err) => setError(extraerError(err, 'No se pudo cargar la agenda de entrenamientos')))
       .finally(() => setCargando(false))
   }
 
-  useEffect(cargar, [])
+  useEffect(cargar, [temporadaId])
 
   const eliminarSesion = async (id) => {
     if (!window.confirm('¿Eliminar esta sesión y todos sus videos? Esta acción no se puede deshacer.')) {
@@ -307,6 +309,7 @@ export function VideoEntrenamiento({ video, puedeEliminar, onEliminar }) {
 // adentro de la sesión (EdicionSesion / AgregarVideo en EntrenamientoDetalle.jsx)
 // — repetir esos campos acá solo hacía más lenta la carga diaria.
 function NuevaSesion({ onCreado }) {
+  const { temporadaId } = useTemporada()
   const [fecha, setFecha] = useState(hoyISO())
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState('')
@@ -321,6 +324,7 @@ function NuevaSesion({ onCreado }) {
     try {
       const datos = new FormData()
       datos.append('fecha', fecha)
+      if (temporadaId) datos.append('temporada_id', temporadaId)
       await api.post('/entrenamientos', datos)
       setMensaje('Sesión guardada correctamente')
       onCreado()

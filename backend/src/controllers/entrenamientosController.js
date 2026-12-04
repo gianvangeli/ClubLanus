@@ -1,6 +1,7 @@
 const db = require("../config/db");
 const { guardarArchivoDesdeRuta, servirArchivo, eliminarArchivo } = require("../config/storage");
 const { notificarCuerpoTecnico, notificarJugador } = require("../config/notificaciones");
+const { obtenerTemporadaActivaId } = require("../utils/temporadaActiva");
 
 const CUERPO_TECNICO = ["admin", "entrenador", "preparador_fisico"];
 
@@ -74,9 +75,10 @@ const crearEntrenamiento = async (req, res) => {
         entrenamientoId,
       ]);
     } else {
+      const temporadaId = req.body.temporada_id || (await obtenerTemporadaActivaId());
       const [result] = await conn.query(
-        `INSERT INTO entrenamientos (fecha, descripcion, creado_por) VALUES (?, ?, ?)`,
-        [fechaSesion, descripcion || null, creadoPor]
+        `INSERT INTO entrenamientos (fecha, temporada_id, descripcion, creado_por) VALUES (?, ?, ?, ?)`,
+        [fechaSesion, temporadaId, descripcion || null, creadoPor]
       );
       entrenamientoId = result.insertId;
     }
@@ -168,16 +170,21 @@ const listarEntrenamientos = async (req, res) => {
     const esCuerpoTecnico = CUERPO_TECNICO.includes(req.usuario.rol);
 
     if (esCuerpoTecnico) {
+      const temporadaId = req.query.temporada_id || (await obtenerTemporadaActivaId());
       const [entrenamientos] = await db.query(
         `SELECT e.id, e.fecha, e.descripcion, e.creado_en,
                 (SELECT COUNT(*) FROM entrenamiento_videos ev WHERE ev.entrenamiento_id = e.id) AS cantidad_videos,
                 (SELECT COUNT(*) FROM entrenamiento_accesos ea WHERE ea.entrenamiento_id = e.id AND ea.estado = 'pendiente') AS solicitudes_pendientes
          FROM entrenamientos e
-         ORDER BY e.fecha DESC, e.id DESC`
+         ${temporadaId ? "WHERE e.temporada_id = ?" : ""}
+         ORDER BY e.fecha DESC, e.id DESC`,
+        temporadaId ? [temporadaId] : []
       );
       return res.json(entrenamientos);
     }
 
+    // El jugador no tiene selector de temporada: siempre ve la activa.
+    const temporadaActivaId = await obtenerTemporadaActivaId();
     const jugadorId = await jugadorIdDeUsuario(req.usuario.id);
     const [entrenamientos] = await db.query(
       `SELECT e.id, e.fecha, e.creado_en,
@@ -185,8 +192,9 @@ const listarEntrenamientos = async (req, res) => {
               ea.estado AS acceso
        FROM entrenamientos e
        LEFT JOIN entrenamiento_accesos ea ON ea.entrenamiento_id = e.id AND ea.jugador_id = ?
+       ${temporadaActivaId ? "WHERE e.temporada_id = ?" : ""}
        ORDER BY e.fecha DESC, e.id DESC`,
-      [jugadorId]
+      temporadaActivaId ? [jugadorId, temporadaActivaId] : [jugadorId]
     );
 
     res.json(entrenamientos.map(paraJugador));

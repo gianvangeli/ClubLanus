@@ -1,4 +1,5 @@
 const db = require("../config/db");
+const { obtenerTemporadaActivaId } = require("../utils/temporadaActiva");
 const {
   guardarArchivo,
   guardarArchivoDesdeRuta,
@@ -825,10 +826,12 @@ const generarEstadisticasVideoIA = async (req, res) => {
       }
     }
 
+    const temporadaId = req.body.temporada_id || (await obtenerTemporadaActivaId());
+
     const [resultadoInsert] = await db.query(
-      `INSERT INTO estadisticas_partido (fecha, rival, condicion, resultado, competencia, origen, equipo_indicadores, registrado_por)
-       VALUES (?, ?, ?, ?, ?, 'video', ?, ?)`,
-      [fecha, rival, condicion || null, resultado || null, competencia || null, JSON.stringify(equipo), registradoPor]
+      `INSERT INTO estadisticas_partido (fecha, temporada_id, rival, condicion, resultado, competencia, origen, equipo_indicadores, registrado_por)
+       VALUES (?, ?, ?, ?, ?, ?, 'video', ?, ?)`,
+      [fecha, temporadaId, rival, condicion || null, resultado || null, competencia || null, JSON.stringify(equipo), registradoPor]
     );
 
     res.status(201).json({ partido_id: resultadoInsert.insertId });

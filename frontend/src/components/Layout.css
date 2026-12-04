@@ -87,6 +87,43 @@
   background: rgba(255, 255, 255, 0.25);
 }
 
+.navbar-temporada {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.navbar-temporada-select {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--white);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.navbar-temporada-select option {
+  color: var(--text);
+}
+
+.navbar-temporada-nueva {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: transparent;
+  color: var(--white);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.navbar-temporada-nueva:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
 .navbar .btn-ghost {
   background: transparent;
   color: var(--white);

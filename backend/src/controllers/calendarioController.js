@@ -1,5 +1,6 @@
 const db = require("../config/db");
 const { notificarTodosLosJugadores } = require("../config/notificaciones");
+const { obtenerTemporadaActivaId } = require("../utils/temporadaActiva");
 
 const CAMPOS_BLOQUE = [
   "fecha",
@@ -52,9 +53,11 @@ const crearMicrociclo = async (req, res) => {
       return res.status(400).json({ message: "El fin de semana no puede ser anterior al inicio" });
     }
 
+    const temporadaId = req.body.temporada_id || (await obtenerTemporadaActivaId());
+
     const [result] = await db.query(
-      "INSERT INTO microciclos (fecha_inicio, fecha_fin, nombre, creado_por) VALUES (?, ?, ?, ?)",
-      [fecha_inicio, fecha_fin, nombre || null, creadoPor]
+      "INSERT INTO microciclos (fecha_inicio, fecha_fin, temporada_id, nombre, creado_por) VALUES (?, ?, ?, ?, ?)",
+      [fecha_inicio, fecha_fin, temporadaId, nombre || null, creadoPor]
     );
 
     await notificarTodosLosJugadores(
@@ -72,8 +75,12 @@ const crearMicrociclo = async (req, res) => {
 // Listado de semanas cargadas, más reciente primero.
 const listarMicrociclos = async (req, res) => {
   try {
+    const temporadaId = req.query.temporada_id || (await obtenerTemporadaActivaId());
     const [microciclos] = await db.query(
-      `SELECT id, fecha_inicio, fecha_fin, nombre, creado_en FROM microciclos ORDER BY fecha_inicio DESC, id DESC`
+      `SELECT id, fecha_inicio, fecha_fin, nombre, creado_en FROM microciclos
+       ${temporadaId ? "WHERE temporada_id = ?" : ""}
+       ORDER BY fecha_inicio DESC, id DESC`,
+      temporadaId ? [temporadaId] : []
     );
     res.json(microciclos);
   } catch (error) {

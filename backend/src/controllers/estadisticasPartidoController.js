@@ -1,6 +1,7 @@
 const db = require("../config/db");
 const { generarJSON } = require("../config/gemini");
 const { guardarArchivo, servirArchivo, eliminarArchivo } = require("../config/storage");
+const { obtenerTemporadaActivaId } = require("../utils/temporadaActiva");
 
 // Vocabulario de indicadores de EQUIPO, agrupado en las 12 categorías del
 // informe (formato Wyscout). Es una comparativa Lanús vs rival, no una
@@ -337,12 +338,14 @@ const confirmarEstadisticasPartido = async (req, res) => {
       nombreArchivo = req.file.originalname;
     }
 
+    const temporadaId = req.body.temporada_id || (await obtenerTemporadaActivaId());
+
     await conn.beginTransaction();
 
     const [resultadoInsert] = await conn.query(
-      `INSERT INTO estadisticas_partido (fecha, rival, condicion, resultado, competencia, equipo_indicadores, archivo, nombre_archivo, registrado_por)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [fecha, rival, condicion || null, resultado || null, competencia || null, JSON.stringify(equipo), archivo, nombreArchivo, registradoPor]
+      `INSERT INTO estadisticas_partido (fecha, temporada_id, rival, condicion, resultado, competencia, equipo_indicadores, archivo, nombre_archivo, registrado_por)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [fecha, temporadaId, rival, condicion || null, resultado || null, competencia || null, JSON.stringify(equipo), archivo, nombreArchivo, registradoPor]
     );
     const partidoId = resultadoInsert.insertId;
 
@@ -374,9 +377,13 @@ const confirmarEstadisticasPartido = async (req, res) => {
 
 const listarEstadisticasPartido = async (req, res) => {
   try {
+    const temporadaId = req.query.temporada_id || (await obtenerTemporadaActivaId());
     const [partidos] = await db.query(
       `SELECT id, fecha, rival, condicion, resultado, competencia, origen, nombre_archivo, creado_en
-       FROM estadisticas_partido ORDER BY fecha DESC, id DESC`
+       FROM estadisticas_partido
+       ${temporadaId ? "WHERE temporada_id = ?" : ""}
+       ORDER BY fecha DESC, id DESC`,
+      temporadaId ? [temporadaId] : []
     );
     res.json(partidos);
   } catch (error) {

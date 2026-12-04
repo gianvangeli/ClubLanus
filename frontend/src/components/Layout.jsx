@@ -1,5 +1,8 @@
+import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { useTemporada } from '../context/TemporadaContext'
+import api from '../api/client'
 import EscudoClub from './EscudoClub'
 import NotificacionesCampana from './NotificacionesCampana'
 import MenuJugador from './MenuJugador'
@@ -69,6 +72,7 @@ export default function Layout() {
         </nav>
 
         <div className="navbar-user">
+          {esCuerpoTecnico && <SelectorTemporada esAdmin={usuario?.rol === 'admin'} />}
           {esJugador && (
             <>
               <NotificacionesCampana />
@@ -82,6 +86,61 @@ export default function Layout() {
       <main>
         <Outlet />
       </main>
+    </div>
+  )
+}
+
+// Selector global de temporada (2026/2027/...): cambia qué ven Jugadores,
+// Entrenamientos, Estadísticas y Calendario en toda la app. "+ Nueva
+// temporada" (solo admin) crea la siguiente y copia el plantel actual
+// automáticamente (ver crearTemporada en el backend) — no hay que volver
+// a cargar a nadie.
+function SelectorTemporada({ esAdmin }) {
+  const { temporadas, temporadaId, setTemporadaId, cargando, recargarTemporadas } = useTemporada()
+  const [creando, setCreando] = useState(false)
+
+  const crearTemporada = async () => {
+    const nombre = window.prompt('Nombre de la temporada nueva (ej. "2028"):')
+    if (!nombre || !nombre.trim()) return
+    setCreando(true)
+    try {
+      const { data } = await api.post('/temporadas', { nombre: nombre.trim() })
+      recargarTemporadas()
+      setTemporadaId(data.id)
+    } catch (err) {
+      window.alert(err?.response?.data?.message || 'No se pudo crear la temporada')
+    } finally {
+      setCreando(false)
+    }
+  }
+
+  if (cargando || temporadas.length === 0) return null
+
+  return (
+    <div className="navbar-temporada">
+      <select
+        className="navbar-temporada-select"
+        value={temporadaId || ''}
+        onChange={(e) => setTemporadaId(Number(e.target.value))}
+        title="Temporada"
+      >
+        {temporadas.map((t) => (
+          <option key={t.id} value={t.id}>
+            Temporada {t.nombre}
+          </option>
+        ))}
+      </select>
+      {esAdmin && (
+        <button
+          type="button"
+          className="navbar-temporada-nueva"
+          title="Crear una temporada nueva"
+          onClick={crearTemporada}
+          disabled={creando}
+        >
+          +
+        </button>
+      )}
     </div>
   )
 }

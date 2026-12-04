@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { useTemporada } from '../context/TemporadaContext'
 import api, { extraerError } from '../api/client'
 import { formatFecha } from '../utils/fecha'
 import { ETIQUETAS_CATEGORIA, ETIQUETAS_FAVOR_CONTRA } from './categoriasEjerciciosTacticos'
@@ -17,6 +18,7 @@ const hoyISO = () => new Date().toISOString().slice(0, 10)
 // NuevoEjercicio). Acciones a balón parado además se clasifica A favor/
 // En contra, independiente de la sub-categoría (córner/tiro libre).
 export default function EjerciciosTacticos() {
+  const { temporadaId } = useTemporada()
   const [categorias, setCategorias] = useState(null)
   const [categoria, setCategoria] = useState(null)
   const [subcategoria, setSubcategoria] = useState(null)
@@ -25,7 +27,7 @@ export default function EjerciciosTacticos() {
 
   const cargarCategorias = () => {
     api
-      .get('/ejercicios-tacticos/categorias')
+      .get('/ejercicios-tacticos/categorias', { params: { temporada_id: temporadaId } })
       .then(({ data }) => {
         setCategorias(data)
         setCategoria((actual) => (actual && data[actual] ? actual : null))
@@ -33,7 +35,7 @@ export default function EjerciciosTacticos() {
       .catch((err) => setError(extraerError(err, 'No se pudieron cargar las categorías')))
   }
 
-  useEffect(cargarCategorias, [])
+  useEffect(cargarCategorias, [temporadaId])
 
   if (error) {
     return <div className="alert alert-error">{error}</div>
@@ -115,13 +117,14 @@ export default function EjerciciosTacticos() {
 function ListaEjercicios({ categoria, subcategoria, favorContra, onCreado }) {
   const { esCuerpoTecnico } = useAuth()
   const navigate = useNavigate()
+  const { temporadaId } = useTemporada()
   const [ejercicios, setEjercicios] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
 
   const cargar = () => {
     setCargando(true)
-    const params = { categoria }
+    const params = { categoria, temporada_id: temporadaId }
     if (subcategoria) params.subcategoria = subcategoria
     if (favorContra) params.favor_contra = favorContra
     api
@@ -131,7 +134,7 @@ function ListaEjercicios({ categoria, subcategoria, favorContra, onCreado }) {
       .finally(() => setCargando(false))
   }
 
-  useEffect(cargar, [categoria, subcategoria, favorContra])
+  useEffect(cargar, [categoria, subcategoria, favorContra, temporadaId])
 
   const etiquetaVacio =
     [subcategoria, favorContra && ETIQUETAS_FAVOR_CONTRA[favorContra]].filter(Boolean).join(' · ') ||
@@ -194,6 +197,7 @@ const FORM_VACIO = { titulo: '', descripcion: '', cantidad_jugadores: '' }
 // viejo (CanchaEditor), duplicando el trabajo apenas creado.
 function NuevoEjercicio({ categoria, subcategoria, favorContra, onCreado }) {
   const navigate = useNavigate()
+  const { temporadaId } = useTemporada()
   const [form, setForm] = useState({ ...FORM_VACIO, fecha: hoyISO() })
   const [modo, setModo] = useState('archivo')
   const [archivo, setArchivo] = useState(null)
@@ -214,6 +218,7 @@ function NuevoEjercicio({ categoria, subcategoria, favorContra, onCreado }) {
     try {
       const datos = new FormData()
       datos.append('categoria', categoria)
+      if (temporadaId) datos.append('temporada_id', temporadaId)
       if (subcategoria) datos.append('subcategoria', subcategoria)
       if (categoria === 'pelota_parada' && favorContra) datos.append('favor_contra', favorContra)
       datos.append('titulo', form.titulo)

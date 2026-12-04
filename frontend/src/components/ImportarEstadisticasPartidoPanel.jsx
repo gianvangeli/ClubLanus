@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import api, { extraerError } from '../api/client'
+import { useTemporada } from '../context/TemporadaContext'
 import { agruparPorCategoria } from '../utils/agrupar'
 import '../pages/PreparacionFisica.css'
 import './ImportarEstadisticasPartidoPanel.css'
@@ -8,6 +9,7 @@ import './ImportarEstadisticasPartidoPanel.css'
 // Wyscout) con IA: analiza el PDF, arma un preview de equipo + jugadores
 // para revisar/corregir, y recién al confirmar se guarda.
 export default function ImportarEstadisticasPartidoPanel({ onImportado }) {
+  const { temporadaId } = useTemporada()
   const [jugadores, setJugadores] = useState([])
   const [fecha, setFecha] = useState(new Date().toISOString().slice(0, 10))
   const [rival, setRival] = useState('')
@@ -22,8 +24,8 @@ export default function ImportarEstadisticasPartidoPanel({ onImportado }) {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    api.get('/jugadores').then(({ data }) => setJugadores(data))
-  }, [])
+    api.get('/jugadores', { params: { temporada_id: temporadaId } }).then(({ data }) => setJugadores(data))
+  }, [temporadaId])
 
   const analizar = async (e) => {
     e.preventDefault()
@@ -111,6 +113,7 @@ export default function ImportarEstadisticasPartidoPanel({ onImportado }) {
     try {
       const datos = new FormData()
       datos.append('fecha', fecha)
+      if (temporadaId) datos.append('temporada_id', temporadaId)
       datos.append('rival', rival)
       datos.append('condicion', condicion)
       if (resultado) datos.append('resultado', resultado)

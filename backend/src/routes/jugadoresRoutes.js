@@ -4,6 +4,8 @@ const router = express.Router();
 const {
   crearJugador,
   listarJugadores,
+  sumarJugadorATemporada,
+  sacarJugadorDeTemporada,
   crearCuentaJugador,
   restablecerPasswordJugador,
   vincularUsuario,
@@ -174,6 +176,9 @@ router.get(
 );
 
 // Ficha de un jugador puntual
+router.post("/:id/temporadas/:temporadaId", verificarToken, autorizarRoles(...CUERPO_TECNICO), sumarJugadorATemporada);
+router.delete("/:id/temporadas/:temporadaId", verificarToken, autorizarRoles(...CUERPO_TECNICO), sacarJugadorDeTemporada);
+
 router.get("/:id", verificarToken, autorizarRoles(...CUERPO_TECNICO), obtenerJugador);
 
 // Editar datos de la ficha
