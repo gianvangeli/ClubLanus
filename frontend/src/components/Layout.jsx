@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useTemporada } from '../context/TemporadaContext'
+import { useDivision } from '../context/DivisionContext'
 import api from '../api/client'
 import EscudoClub from './EscudoClub'
 import NotificacionesCampana from './NotificacionesCampana'
@@ -72,6 +73,7 @@ export default function Layout() {
         </nav>
 
         <div className="navbar-user">
+          {esCuerpoTecnico && <SelectorDivision />}
           {esCuerpoTecnico && <SelectorTemporada esAdmin={usuario?.rol === 'admin'} />}
           {esJugador && (
             <>
@@ -86,6 +88,34 @@ export default function Layout() {
       <main>
         <Outlet />
       </main>
+    </div>
+  )
+}
+
+// Selector global de división (Reserva, 4ta..9na): cambia qué ven
+// Jugadores, Entrenamientos, Estadísticas y Calendario en toda la app —
+// separado del de Temporada a propósito (dos pills independientes, nunca
+// un texto combinado tipo "4ta 2027"). Sin botón de creación: la lista es
+// fija.
+function SelectorDivision() {
+  const { divisiones, divisionId, setDivisionId, cargando } = useDivision()
+
+  if (cargando || divisiones.length === 0) return null
+
+  return (
+    <div className="navbar-division">
+      <select
+        className="navbar-division-select"
+        value={divisionId || ''}
+        onChange={(e) => setDivisionId(Number(e.target.value))}
+        title="División"
+      >
+        {divisiones.map((d) => (
+          <option key={d.id} value={d.id}>
+            {d.nombre}
+          </option>
+        ))}
+      </select>
     </div>
   )
 }

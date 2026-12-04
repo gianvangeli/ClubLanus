@@ -1,6 +1,7 @@
 const db = require("../config/db");
 const { notificarTodosLosJugadores } = require("../config/notificaciones");
 const { obtenerTemporadaActivaId } = require("../utils/temporadaActiva");
+const { obtenerDivisionPorDefectoId } = require("../utils/divisionActiva");
 
 const CAMPOS_BLOQUE = [
   "fecha",
@@ -54,10 +55,11 @@ const crearMicrociclo = async (req, res) => {
     }
 
     const temporadaId = req.body.temporada_id || (await obtenerTemporadaActivaId());
+    const divisionId = req.body.division_id || (await obtenerDivisionPorDefectoId());
 
     const [result] = await db.query(
-      "INSERT INTO microciclos (fecha_inicio, fecha_fin, temporada_id, nombre, creado_por) VALUES (?, ?, ?, ?, ?)",
-      [fecha_inicio, fecha_fin, temporadaId, nombre || null, creadoPor]
+      "INSERT INTO microciclos (fecha_inicio, fecha_fin, temporada_id, division_id, nombre, creado_por) VALUES (?, ?, ?, ?, ?, ?)",
+      [fecha_inicio, fecha_fin, temporadaId, divisionId, nombre || null, creadoPor]
     );
 
     await notificarTodosLosJugadores(
@@ -76,11 +78,12 @@ const crearMicrociclo = async (req, res) => {
 const listarMicrociclos = async (req, res) => {
   try {
     const temporadaId = req.query.temporada_id || (await obtenerTemporadaActivaId());
+    const divisionId = req.query.division_id || (await obtenerDivisionPorDefectoId());
     const [microciclos] = await db.query(
       `SELECT id, fecha_inicio, fecha_fin, nombre, creado_en FROM microciclos
-       ${temporadaId ? "WHERE temporada_id = ?" : ""}
+       WHERE temporada_id <=> ? AND division_id <=> ?
        ORDER BY fecha_inicio DESC, id DESC`,
-      temporadaId ? [temporadaId] : []
+      [temporadaId, divisionId]
     );
     res.json(microciclos);
   } catch (error) {

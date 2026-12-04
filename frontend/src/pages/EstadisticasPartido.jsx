@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api, { extraerError } from '../api/client'
 import { useTemporada } from '../context/TemporadaContext'
+import { useDivision } from '../context/DivisionContext'
 import { formatFecha } from '../utils/fecha'
 import ImportarEstadisticasPartidoPanel from '../components/ImportarEstadisticasPartidoPanel'
 import './EstadisticasPartido.css'
 
 export default function EstadisticasPartido() {
   const { temporadaId } = useTemporada()
+  const { divisionId } = useDivision()
   const [partidos, setPartidos] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
@@ -15,13 +17,13 @@ export default function EstadisticasPartido() {
   const cargar = () => {
     setCargando(true)
     api
-      .get('/estadisticas-partido', { params: { temporada_id: temporadaId } })
+      .get('/estadisticas-partido', { params: { temporada_id: temporadaId, division_id: divisionId } })
       .then(({ data }) => setPartidos(data))
       .catch((err) => setError(extraerError(err, 'No se pudo cargar la lista de partidos')))
       .finally(() => setCargando(false))
   }
 
-  useEffect(cargar, [temporadaId])
+  useEffect(cargar, [temporadaId, divisionId])
 
   const eliminar = async (partido) => {
     if (!window.confirm(`¿Eliminar las estadísticas del partido vs ${partido.rival} (${formatFecha(partido.fecha)})?`)) {

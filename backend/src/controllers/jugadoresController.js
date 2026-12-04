@@ -4,6 +4,7 @@ const db = require("../config/db");
 const { guardarArchivo, servirArchivo, eliminarArchivo } = require("../config/storage");
 const { recalcularRiesgoIA } = require("../config/riesgoIa");
 const { obtenerTemporadaActivaId } = require("../utils/temporadaActiva");
+const { obtenerDivisionPorDefectoId } = require("../utils/divisionActiva");
 
 // Recalcular el riesgo nunca debe frenar ni romper la respuesta al cuerpo
 // técnico: se dispara sin esperar (fire and forget) y solo se loguea si falla.
@@ -103,13 +104,22 @@ const crearJugador = async (req, res) => {
     );
 
     // Un jugador nuevo queda automáticamente en el plantel de la temporada
-    // en la que se lo da de alta (la que venga en el body, o si no la
-    // activa) — no hace falta un paso aparte para "sumarlo" a la temporada.
+    // y la división en la que se lo da de alta (las que vengan en el body,
+    // o si no las por defecto) — no hace falta un paso aparte para
+    // "sumarlo" a ninguna de las dos.
     const temporadaId = req.body.temporada_id || (await obtenerTemporadaActivaId());
     if (temporadaId) {
       await db.query(
         "INSERT IGNORE INTO jugador_temporada (jugador_id, temporada_id) VALUES (?, ?)",
         [result.insertId, temporadaId]
+      );
+    }
+
+    const divisionId = req.body.division_id || (await obtenerDivisionPorDefectoId());
+    if (divisionId) {
+      await db.query(
+        "INSERT IGNORE INTO jugador_division (jugador_id, division_id) VALUES (?, ?)",
+        [result.insertId, divisionId]
       );
     }
 
@@ -128,16 +138,30 @@ const crearJugador = async (req, res) => {
 const listarJugadores = async (req, res) => {
   try {
     const temporadaId = req.query.temporada_id || (await obtenerTemporadaActivaId());
-    // Sin ninguna temporada todavía en la base (instalación nueva, antes de
-    // correr la migración de temporadas), se sigue listando todo — así no
-    // se rompe un entorno que no tiene el sistema de temporadas cargado.
+    const divisionId = req.query.division_id || (await obtenerDivisionPorDefectoId());
+    // Sin temporada/división todavía en la base (instalación nueva, antes
+    // de correr las migraciones correspondientes), se sigue listando todo
+    // — así no se rompe un entorno que no tiene esos sistemas cargados. Un
+    // jugador solo aparece si está vinculado a AMBAS, la temporada Y la
+    // división elegidas (no a cualquiera de las dos).
+    const joins = [];
+    const params = [];
+    if (temporadaId) {
+      joins.push("JOIN jugador_temporada jt ON jt.jugador_id = j.id AND jt.temporada_id = ?");
+      params.push(temporadaId);
+    }
+    if (divisionId) {
+      joins.push("JOIN jugador_division jd ON jd.jugador_id = j.id AND jd.division_id = ?");
+      params.push(divisionId);
+    }
+
     const [jugadores] = await db.query(
       `SELECT j.id, j.usuario_id, j.nombre, j.apellido, (j.foto_url IS NOT NULL) AS tiene_foto, j.fecha_nacimiento, j.peso, j.posicion, j.categoria, j.division_nombre, j.creado_en,
               j.semaforo_riesgo_ia, j.motivo_riesgo_ia
        FROM jugadores j
-       ${temporadaId ? "JOIN jugador_temporada jt ON jt.jugador_id = j.id AND jt.temporada_id = ?" : ""}
+       ${joins.join(" ")}
        ORDER BY j.apellido, j.nombre`,
-      temporadaId ? [temporadaId] : []
+      params
     );
 
     res.json(jugadores.map((j) => ({ ...j, edad: calcularEdad(j.fecha_nacimiento) })));
@@ -794,11 +818,47 @@ const sacarJugadorDeTemporada = async (req, res) => {
   }
 };
 
+// Suma a un jugador YA existente (ficha completa, con todo su historial) a
+// una división puntual — ej. alguien que sube de categoría. No crea ni
+// toca la ficha, solo el vínculo (puede estar en varias divisiones a la
+// vez, a diferencia de la temporada no se "saca" automáticamente de la
+// anterior).
+const sumarJugadorADivision = async (req, res) => {
+  try {
+    const { id, divisionId } = req.params;
+    await db.query(
+      "INSERT IGNORE INTO jugador_division (jugador_id, division_id) VALUES (?, ?)",
+      [id, divisionId]
+    );
+    res.status(201).json({ message: "Jugador sumado a la división" });
+  } catch (error) {
+    res.status(500).json({ message: "Error al sumar el jugador a la división", error: error.message });
+  }
+};
+
+// Saca a un jugador de una división puntual (ej. subió de categoría y ya
+// no corresponde que siga en la anterior) — su ficha y el resto de su
+// historial no se tocan, sigue existiendo para cualquier otra división.
+const sacarJugadorDeDivision = async (req, res) => {
+  try {
+    const { id, divisionId } = req.params;
+    await db.query(
+      "DELETE FROM jugador_division WHERE jugador_id = ? AND division_id = ?",
+      [id, divisionId]
+    );
+    res.json({ message: "Jugador sacado de la división" });
+  } catch (error) {
+    res.status(500).json({ message: "Error al sacar el jugador de la división", error: error.message });
+  }
+};
+
 module.exports = {
   crearJugador,
   listarJugadores,
   sumarJugadorATemporada,
   sacarJugadorDeTemporada,
+  sumarJugadorADivision,
+  sacarJugadorDeDivision,
   crearCuentaJugador,
   restablecerPasswordJugador,
   vincularUsuario,

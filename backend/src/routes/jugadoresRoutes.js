@@ -6,6 +6,8 @@ const {
   listarJugadores,
   sumarJugadorATemporada,
   sacarJugadorDeTemporada,
+  sumarJugadorADivision,
+  sacarJugadorDeDivision,
   crearCuentaJugador,
   restablecerPasswordJugador,
   vincularUsuario,
@@ -178,6 +180,8 @@ router.get(
 // Ficha de un jugador puntual
 router.post("/:id/temporadas/:temporadaId", verificarToken, autorizarRoles(...CUERPO_TECNICO), sumarJugadorATemporada);
 router.delete("/:id/temporadas/:temporadaId", verificarToken, autorizarRoles(...CUERPO_TECNICO), sacarJugadorDeTemporada);
+router.post("/:id/divisiones/:divisionId", verificarToken, autorizarRoles(...CUERPO_TECNICO), sumarJugadorADivision);
+router.delete("/:id/divisiones/:divisionId", verificarToken, autorizarRoles(...CUERPO_TECNICO), sacarJugadorDeDivision);
 
 router.get("/:id", verificarToken, autorizarRoles(...CUERPO_TECNICO), obtenerJugador);
 

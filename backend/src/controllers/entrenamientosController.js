@@ -2,6 +2,7 @@ const db = require("../config/db");
 const { guardarArchivoDesdeRuta, servirArchivo, eliminarArchivo } = require("../config/storage");
 const { notificarCuerpoTecnico, notificarJugador } = require("../config/notificaciones");
 const { obtenerTemporadaActivaId } = require("../utils/temporadaActiva");
+const { obtenerDivisionPorDefectoId } = require("../utils/divisionActiva");
 
 const CUERPO_TECNICO = ["admin", "entrenador", "preparador_fisico"];
 
@@ -65,7 +66,13 @@ const crearEntrenamiento = async (req, res) => {
 
     await conn.beginTransaction();
 
-    const [existentes] = await conn.query("SELECT id FROM entrenamientos WHERE fecha = ?", [fechaSesion]);
+    // La fecha sola ya no identifica una sesión única: más de una división
+    // puede entrenar el mismo día, cada una con su propia sesión.
+    const divisionId = req.body.division_id || (await obtenerDivisionPorDefectoId());
+    const [existentes] = await conn.query(
+      "SELECT id FROM entrenamientos WHERE fecha = ? AND division_id <=> ?",
+      [fechaSesion, divisionId]
+    );
 
     let entrenamientoId;
     if (existentes.length > 0) {
@@ -77,8 +84,8 @@ const crearEntrenamiento = async (req, res) => {
     } else {
       const temporadaId = req.body.temporada_id || (await obtenerTemporadaActivaId());
       const [result] = await conn.query(
-        `INSERT INTO entrenamientos (fecha, temporada_id, descripcion, creado_por) VALUES (?, ?, ?, ?)`,
-        [fechaSesion, temporadaId, descripcion || null, creadoPor]
+        `INSERT INTO entrenamientos (fecha, temporada_id, division_id, descripcion, creado_por) VALUES (?, ?, ?, ?, ?)`,
+        [fechaSesion, temporadaId, divisionId, descripcion || null, creadoPor]
       );
       entrenamientoId = result.insertId;
     }
@@ -171,20 +178,23 @@ const listarEntrenamientos = async (req, res) => {
 
     if (esCuerpoTecnico) {
       const temporadaId = req.query.temporada_id || (await obtenerTemporadaActivaId());
+      const divisionId = req.query.division_id || (await obtenerDivisionPorDefectoId());
       const [entrenamientos] = await db.query(
         `SELECT e.id, e.fecha, e.descripcion, e.creado_en,
                 (SELECT COUNT(*) FROM entrenamiento_videos ev WHERE ev.entrenamiento_id = e.id) AS cantidad_videos,
                 (SELECT COUNT(*) FROM entrenamiento_accesos ea WHERE ea.entrenamiento_id = e.id AND ea.estado = 'pendiente') AS solicitudes_pendientes
          FROM entrenamientos e
-         ${temporadaId ? "WHERE e.temporada_id = ?" : ""}
+         WHERE e.temporada_id <=> ? AND e.division_id <=> ?
          ORDER BY e.fecha DESC, e.id DESC`,
-        temporadaId ? [temporadaId] : []
+        [temporadaId, divisionId]
       );
       return res.json(entrenamientos);
     }
 
-    // El jugador no tiene selector de temporada: siempre ve la activa.
+    // El jugador no tiene selector de temporada ni de división: siempre ve
+    // las por defecto (activa / Reserva).
     const temporadaActivaId = await obtenerTemporadaActivaId();
+    const divisionPorDefectoId = await obtenerDivisionPorDefectoId();
     const jugadorId = await jugadorIdDeUsuario(req.usuario.id);
     const [entrenamientos] = await db.query(
       `SELECT e.id, e.fecha, e.creado_en,
@@ -192,9 +202,9 @@ const listarEntrenamientos = async (req, res) => {
               ea.estado AS acceso
        FROM entrenamientos e
        LEFT JOIN entrenamiento_accesos ea ON ea.entrenamiento_id = e.id AND ea.jugador_id = ?
-       ${temporadaActivaId ? "WHERE e.temporada_id = ?" : ""}
+       WHERE e.temporada_id <=> ? AND e.division_id <=> ?
        ORDER BY e.fecha DESC, e.id DESC`,
-      temporadaActivaId ? [jugadorId, temporadaActivaId] : [jugadorId]
+      [jugadorId, temporadaActivaId, divisionPorDefectoId]
     );
 
     res.json(entrenamientos.map(paraJugador));

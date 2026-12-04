@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { TemporadaProvider } from './context/TemporadaContext'
+import { DivisionProvider } from './context/DivisionContext'
 import ProtectedRoute from './components/ProtectedRoute'
 import Layout from './components/Layout'
 import Login from './pages/Login'
@@ -58,6 +59,7 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <TemporadaProvider>
+        <DivisionProvider>
         <Routes>
           <Route path="/login" element={<Login />} />
 
@@ -342,6 +344,7 @@ export default function App() {
 
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </DivisionProvider>
         </TemporadaProvider>
       </AuthProvider>
     </BrowserRouter>

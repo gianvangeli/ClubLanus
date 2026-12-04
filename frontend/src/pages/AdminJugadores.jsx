@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api, { API_BASE, extraerError } from '../api/client'
 import { useTemporada } from '../context/TemporadaContext'
+import { useDivision } from '../context/DivisionContext'
 import { calcularEdad } from '../utils/fecha'
 import { colorSemaforo } from '../utils/semaforo'
 import './AdminJugadores.css'
@@ -21,6 +22,7 @@ const iniciales = (jugador) =>
 
 export default function AdminJugadores() {
   const { temporadaId } = useTemporada()
+  const { divisionId } = useDivision()
   const [jugadores, setJugadores] = useState([])
   const [estadisticas, setEstadisticas] = useState({})
   const [cargando, setCargando] = useState(true)
@@ -33,7 +35,7 @@ export default function AdminJugadores() {
   const cargar = () => {
     setCargando(true)
     Promise.all([
-      api.get('/jugadores', { params: { temporada_id: temporadaId } }),
+      api.get('/jugadores', { params: { temporada_id: temporadaId, division_id: divisionId } }),
       api.get('/jugadores/estadisticas'),
     ])
       .then(([resJugadores, resEstadisticas]) => {
@@ -44,23 +46,26 @@ export default function AdminJugadores() {
       .finally(() => setCargando(false))
   }
 
-  useEffect(cargar, [temporadaId])
+  useEffect(cargar, [temporadaId, divisionId])
 
   // "Sacar" ya NO borra la ficha (antes sí, con cascada a todo el
-  // historial) — ahora solo lo saca del plantel de la temporada
-  // seleccionada. Su ficha, login e historial completo quedan intactos
-  // para cualquier otra temporada en la que haya estado.
+  // historial) — ahora solo lo saca del plantel de la temporada y la
+  // división seleccionadas. Su ficha, login e historial completo quedan
+  // intactos para cualquier otra combinación en la que haya estado.
   const eliminar = async (jugador) => {
     if (
       !window.confirm(
-        `¿Sacar a ${jugador.nombre} ${jugador.apellido} del plantel de esta temporada? Su ficha y todo su historial se mantienen — solo deja de aparecer acá.`
+        `¿Sacar a ${jugador.nombre} ${jugador.apellido} del plantel de esta temporada/división? Su ficha y todo su historial se mantienen — solo deja de aparecer acá.`
       )
     ) {
       return
     }
 
     try {
-      await api.delete(`/jugadores/${jugador.id}/temporadas/${temporadaId}`)
+      await Promise.all([
+        api.delete(`/jugadores/${jugador.id}/temporadas/${temporadaId}`),
+        api.delete(`/jugadores/${jugador.id}/divisiones/${divisionId}`),
+      ])
       cargar()
     } catch (err) {
       setError(extraerError(err, 'No se pudo eliminar el jugador'))
@@ -78,6 +83,7 @@ export default function AdminJugadores() {
     try {
       await api.post('/jugadores', {
         temporada_id: temporadaId,
+        division_id: divisionId,
         nombre: form.nombre,
         apellido: form.apellido,
         fecha_nacimiento: form.fecha_nacimiento || null,
@@ -302,7 +308,7 @@ export default function AdminJugadores() {
                       </Link>
                       <button
                         className="jg-eliminar"
-                        title="Sacar del plantel de esta temporada"
+                        title="Sacar del plantel de esta temporada/división"
                         onClick={() => eliminar(j)}
                       >
                         ✕

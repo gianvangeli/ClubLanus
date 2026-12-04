@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api, { extraerError } from '../api/client'
 import { useTemporada } from '../context/TemporadaContext'
+import { useDivision } from '../context/DivisionContext'
 import { formatFecha } from '../utils/fecha'
 import './Calendario.css'
 
 export default function Calendario() {
   const { temporadaId } = useTemporada()
+  const { divisionId } = useDivision()
   const [microciclos, setMicrociclos] = useState([])
   const [cargando, setCargando] = useState(true)
   const [mostrarForm, setMostrarForm] = useState(false)
@@ -15,13 +17,13 @@ export default function Calendario() {
   const cargar = () => {
     setCargando(true)
     api
-      .get('/calendario', { params: { temporada_id: temporadaId } })
+      .get('/calendario', { params: { temporada_id: temporadaId, division_id: divisionId } })
       .then(({ data }) => setMicrociclos(data))
       .catch((err) => setError(extraerError(err, 'No se pudieron cargar las semanas')))
       .finally(() => setCargando(false))
   }
 
-  useEffect(cargar, [temporadaId])
+  useEffect(cargar, [temporadaId, divisionId])
 
   const eliminar = async (microciclo) => {
     if (!window.confirm(`¿Eliminar la semana del ${formatFecha(microciclo.fecha_inicio)} al ${formatFecha(microciclo.fecha_fin)}? Se borran todos sus bloques.`)) {
@@ -94,6 +96,7 @@ export default function Calendario() {
 
 function NuevaSemana({ onCreada, onCancelar }) {
   const { temporadaId } = useTemporada()
+  const { divisionId } = useDivision()
   const [nombre, setNombre] = useState('')
   const [inicio, setInicio] = useState('')
   const [fin, setFin] = useState('')
@@ -115,7 +118,7 @@ function NuevaSemana({ onCreada, onCancelar }) {
 
     setEnviando(true)
     try {
-      const { data } = await api.post('/calendario', { fecha_inicio: inicio, fecha_fin: fin, nombre, temporada_id: temporadaId })
+      const { data } = await api.post('/calendario', { fecha_inicio: inicio, fecha_fin: fin, nombre, temporada_id: temporadaId, division_id: divisionId })
       onCreada(data.microciclo_id)
     } catch (err) {
       setError(extraerError(err, 'No se pudo crear la semana'))

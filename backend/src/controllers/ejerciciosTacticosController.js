@@ -2,6 +2,7 @@ const db = require("../config/db");
 const { guardarArchivoDesdeRuta, servirArchivo, eliminarArchivo } = require("../config/storage");
 const { tipoDeArchivoPizarra } = require("../middlewares/uploadPizarraMiddleware");
 const { obtenerTemporadaActivaId } = require("../utils/temporadaActiva");
+const { obtenerDivisionPorDefectoId } = require("../utils/divisionActiva");
 
 // Taxonomía fija de "Entrenamientos desglosados" (exclusivo del cuerpo
 // técnico). "Rondos" quedó reducido a sus 4 subdivisiones por minutos; el
@@ -50,11 +51,12 @@ const validarCategoria = (categoria, subcategoria) => {
 const listarCategorias = async (req, res) => {
   try {
     const temporadaId = req.query.temporada_id || (await obtenerTemporadaActivaId());
+    const divisionId = req.query.division_id || (await obtenerDivisionPorDefectoId());
     const [filas] = await db.query(
       `SELECT categoria, COUNT(*) AS cantidad FROM ejercicios_tacticos
-       ${temporadaId ? "WHERE temporada_id = ?" : ""}
+       WHERE temporada_id <=> ? AND division_id <=> ?
        GROUP BY categoria`,
-      temporadaId ? [temporadaId] : []
+      [temporadaId, divisionId]
     );
     const cantidades = Object.fromEntries(filas.map((f) => [f.categoria, f.cantidad]));
     const categorias = Object.fromEntries(
@@ -92,6 +94,7 @@ const crearEjercicioTactico = async (req, res) => {
     }
 
     const temporadaId = req.body.temporada_id || (await obtenerTemporadaActivaId());
+    const divisionId = req.body.division_id || (await obtenerDivisionPorDefectoId());
 
     let videoTipo = null;
     let videoUrl = null;
@@ -133,13 +136,14 @@ const crearEjercicioTactico = async (req, res) => {
 
     const [result] = await db.query(
       `INSERT INTO ejercicios_tacticos
-       (categoria, temporada_id, subcategoria, favor_contra, titulo, fecha, descripcion, contenido_json, cantidad_jugadores, duracion_minutos,
+       (categoria, temporada_id, division_id, subcategoria, favor_contra, titulo, fecha, descripcion, contenido_json, cantidad_jugadores, duracion_minutos,
         video_tipo, video_url, video_nombre_original,
         dibujo_json, pizarra_modo, pizarra_archivo_url, pizarra_archivo_tipo, pizarra_archivo_nombre_original, creado_por)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         categoria,
         temporadaId,
+        divisionId,
         subcategoria,
         favorContra,
         titulo,
@@ -181,13 +185,14 @@ const listarEjerciciosTacticos = async (req, res) => {
     }
 
     const temporadaId = req.query.temporada_id || (await obtenerTemporadaActivaId());
+    const divisionId = req.query.division_id || (await obtenerDivisionPorDefectoId());
 
     const [ejercicios] = await db.query(
       `SELECT id, titulo, fecha, favor_contra, cantidad_jugadores, duracion_minutos, creado_en
        FROM ejercicios_tacticos
-       WHERE categoria = ? AND subcategoria <=> ? AND favor_contra <=> ? AND temporada_id <=> ?
+       WHERE categoria = ? AND subcategoria <=> ? AND favor_contra <=> ? AND temporada_id <=> ? AND division_id <=> ?
        ORDER BY fecha DESC, id DESC`,
-      [categoria, subcategoria, favorContra, temporadaId]
+      [categoria, subcategoria, favorContra, temporadaId, divisionId]
     );
 
     res.json(ejercicios);
