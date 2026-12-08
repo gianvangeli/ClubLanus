@@ -45,7 +45,13 @@ export default function EscenasTimeline({
                   min={200}
                   step={100}
                   value={e.duracionTransicionMs}
-                  onChange={(ev) => onCambiarDuracion(i, Math.max(200, Number(ev.target.value) || 0))}
+                  // El piso de 200ms se aplica recién al salir del campo, no
+                  // en cada tecla: clamp inmediato pisaba el valor mientras
+                  // se escribía (ej. tipear "9000" quedaba en "2000") porque
+                  // el primer dígito ya disparaba el mínimo y reescribía el
+                  // input a mitad de tipeo.
+                  onChange={(ev) => onCambiarDuracion(i, Number(ev.target.value) || 0)}
+                  onBlur={(ev) => onCambiarDuracion(i, Math.max(200, Number(ev.target.value) || 0))}
                 />
                 ms
               </label>
