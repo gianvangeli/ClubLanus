@@ -195,8 +195,13 @@
   margin-bottom: 4px;
 }
 
+/* Mismo tamaño para el video real (columna ancha de texto) y el video de
+   la pizarra subido como archivo (columna angosta de la cancha, 360px) —
+   se limita el ancho al de la columna más chica para que ninguno de los
+   dos dependa del ancho de su columna y se vean parejos. */
 .video-player {
   width: 100%;
+  max-width: 340px;
   max-height: 260px;
   border-radius: var(--radius-sm);
   background: #000;
