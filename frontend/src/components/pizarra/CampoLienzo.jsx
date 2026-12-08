@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import Konva from 'konva'
 import { Stage, Layer, Rect, Line, Circle, Ellipse, Arrow, Text, Group, Arc, Path, Transformer, Image as ImagenKonva } from 'react-konva'
 import { puntosBarraBloqueo, puntosRombo } from '../../utils/canchaGeometria'
 import { DEFINICIONES_GRID } from './grillas/definicionesGrid'
@@ -298,6 +299,33 @@ function ImagenElemento({ elemento, registrarNodo, ...propsKonva }) {
       height={elemento.height}
       {...propsKonva}
     />
+  )
+}
+
+// Efecto "Resalto": anillo que pulsa (escala + opacidad) para marcar un
+// punto puntual de la cancha (ej. dónde llega la pelota). El pulso corre
+// con `Konva.Animation`, por fuera de React — no hace falta re-renderizar
+// nada en cada frame, y al vivir en el mismo Stage que usan la vista
+// previa y la exportación de video, el pulso queda grabado solo.
+const RADIO_RESALTO = 16
+function AnilloResalto({ color }) {
+  const anilloRef = useRef(null)
+  useEffect(() => {
+    const nodo = anilloRef.current
+    if (!nodo) return
+    const anim = new Konva.Animation((frame) => {
+      const fase = ((frame?.time || 0) % 1000) / 1000
+      nodo.scale({ x: 1 + fase * 0.6, y: 1 + fase * 0.6 })
+      nodo.opacity(1 - fase)
+    }, nodo.getLayer())
+    anim.start()
+    return () => anim.stop()
+  }, [])
+  return (
+    <>
+      <Circle radius={RADIO_RESALTO * 0.55} fill={color} opacity={0.9} listening={false} />
+      <Circle ref={anilloRef} radius={RADIO_RESALTO} stroke={color} strokeWidth={2.5} listening={false} />
+    </>
   )
 }
 
@@ -666,6 +694,10 @@ export default function CampoLienzo({
           </>
         )}
 
+        {escena.figuras.map((f) => f.rastroPoints && (
+          <Line key={`rastro-${f.id}`} points={f.rastroPoints} stroke={f.color} strokeWidth={2} opacity={0.35} lineCap="round" listening={false} />
+        ))}
+
         {escena.figuras.map((f) => (
           <Group
             key={f.id}
@@ -816,6 +848,32 @@ export default function CampoLienzo({
             )
           })()}
 
+        {escena.jugadores.map((j) => j.rastroPoints && (
+          <Line key={`rastro-${j.id}`} points={j.rastroPoints} stroke={j.color} strokeWidth={2} opacity={0.35} lineCap="round" listening={false} />
+        ))}
+
+        {/* Efecto "Conectores": línea viva entre las posiciones ACTUALES de
+            dos elementos — no tiene geometría propia, se recalcula cada
+            render desde escena.jugadores/figuras (ya interpolados). */}
+        {(escena.conectores || []).map((c) => {
+          const buscar = (lista, id) => (lista === 'jugadores' ? escena.jugadores : escena.figuras).find((el) => el.id === id)
+          const a = buscar(c.listaA, c.idA)
+          const b = buscar(c.listaB, c.idB)
+          if (!a || !b) return null
+          return (
+            <Line
+              key={c.id}
+              points={[a.x, a.y, b.x, b.y]}
+              stroke={estaSeleccionado('conectores', c.id) ? '#7a1230' : c.color}
+              strokeWidth={2}
+              dash={[6, 5]}
+              opacity={op(c)}
+              onClick={click('conectores', c)}
+              onMouseEnter={hoverBorrar('conectores', c)}
+            />
+          )
+        })}
+
         {escena.jugadores.map((j) => (
           <Group
             key={j.id}
@@ -853,6 +911,25 @@ export default function CampoLienzo({
             rotateAnchorOffset={20}
           />
         )}
+
+        {/* Efecto "Resalto": marcador puntual con anillo pulsante — se
+            posiciona y se borra igual que un jugador/figura, pero no rota
+            ni se redimensiona. */}
+        {(escena.resaltos || []).map((r) => (
+          <Group
+            key={r.id}
+            x={r.x}
+            y={r.y}
+            opacity={op(r)}
+            draggable={puedeArrastrar(r)}
+            onDragEnd={(e) => onMoverElemento?.('resaltos', r.id, e.target.x(), e.target.y())}
+            onClick={click('resaltos', r)}
+            onMouseEnter={hoverBorrar('resaltos', r)}
+          >
+            {estaSeleccionado('resaltos', r.id) && <Circle radius={RADIO_RESALTO + 6} stroke="#7a1230" strokeWidth={2} dash={[4, 3]} />}
+            <AnilloResalto color={r.color} />
+          </Group>
+        ))}
 
         {escena.textos.map((t) => (
           <Group key={t.id}>

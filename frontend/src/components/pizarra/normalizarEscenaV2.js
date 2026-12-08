@@ -29,6 +29,8 @@ const escenaVaciaV2 = () => ({
   trazos: [],
   zonas: [],
   imagenes: [],
+  conectores: [],
+  resaltos: [],
 })
 
 const normalizarUnaEscena = (v, nombre) => {
@@ -43,9 +45,12 @@ const normalizarUnaEscena = (v, nombre) => {
     textos: base.textos,
     trazos: base.trazos,
     zonas: base.zonas,
-    // "Subir imagen" (spec 5.1) es exclusivo del modelo v2 — el CanchaEditor
-    // clásico (normalizarEscena) no lo conoce, así que se lee directo de v.
+    // "Subir imagen" (spec 5.1), "Conectores" y "Resaltos" son exclusivos
+    // del modelo v2 — el CanchaEditor clásico (normalizarEscena) no los
+    // conoce, así que se leen directo de v.
     imagenes: v?.imagenes || [],
+    conectores: v?.conectores || [],
+    resaltos: v?.resaltos || [],
   }
 }
 

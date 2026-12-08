@@ -163,6 +163,15 @@ const PizarraTactica = forwardRef(function PizarraTactica(
     setModoPetos(activo)
     if (activo) setHerramienta('seleccionar')
   }
+  // Efecto "Trayectoria": default para la próxima ficha/figura que se
+  // coloque, y si hay una selección activa, se aplica también de una a lo
+  // ya puesto en la cancha — mismo criterio dual que cambiarEscalaFigura.
+  const [mostrarTrayectoriaJugador, setMostrarTrayectoriaJugador] = useState(false)
+  const [mostrarTrayectoriaFigura, setMostrarTrayectoriaFigura] = useState(false)
+  // Herramienta "Conector": guarda el primer elemento tocado hasta que se
+  // toca el segundo (ver onClickElemento) — se resetea si se cambia de
+  // herramienta antes de completar el par.
+  const [conectorEnCurso, setConectorEnCurso] = useState(null)
   const [patronesListos, setPatronesListos] = useState({})
 
   const asegurarPatronRayas = (color) => {
@@ -250,6 +259,17 @@ const PizarraTactica = forwardRef(function PizarraTactica(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editable, indiceHistorial, historial])
 
+  // Si se cambia de herramienta antes de completar el segundo clic del
+  // Conector, se descarta el primero (no queda "flotando" para la próxima
+  // vez que se vuelva a elegir la herramienta).
+  useEffect(() => {
+    if (herramienta !== 'conector' && conectorEnCurso) {
+      setConectorEnCurso(null)
+      setSeleccionados([])
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [herramienta])
+
   useEffect(() => {
     if (!editable || herramienta !== 'seleccionar' || seleccionados.length === 0) return
     const onKeyDown = (e) => {
@@ -295,6 +315,61 @@ const PizarraTactica = forwardRef(function PizarraTactica(
   // Orientación del jugador (hacia dónde "mira" la ficha) — mismo patrón
   // que rotarFigura, sobre la lista de jugadores.
   const rotarJugador = (id, rotacion) => actualizarEscena({ jugadores: escena.jugadores.map((j) => (j.id === id ? { ...j, rotacion } : j)) })
+
+  const cambiarMostrarTrayectoriaJugador = (valor) => {
+    setMostrarTrayectoriaJugador(valor)
+    const relevantes = seleccionados.filter((s) => s.lista === 'jugadores')
+    if (relevantes.length === 0) return
+    actualizarEscena({
+      jugadores: escena.jugadores.map((j) => (relevantes.some((r) => r.id === j.id) && !j.bloqueado ? { ...j, mostrarTrayectoria: valor } : j)),
+    })
+  }
+  const cambiarMostrarTrayectoriaFigura = (valor) => {
+    setMostrarTrayectoriaFigura(valor)
+    const relevantes = seleccionados.filter((s) => s.lista === 'figuras')
+    if (relevantes.length === 0) return
+    actualizarEscena({
+      figuras: escena.figuras.map((f) => (relevantes.some((r) => r.id === f.id) && !f.bloqueado ? { ...f, mostrarTrayectoria: valor } : f)),
+    })
+  }
+
+  // "Driblar, 3 formas rápidas": atajo que arma una flecha ondulada (ya es
+  // el estilo "drible" de la herramienta Línea) desde el único jugador
+  // seleccionado en vez de dibujarla a mano — el ángulo sigue la
+  // orientación actual de la ficha (rotacion: 0 = "mirando hacia arriba",
+  // mismo criterio que Orientación del jugador), así que "Recto" sale
+  // realmente hacia donde mira el jugador.
+  const ANGULO_DRIBLE = { recto: 0, izquierda: -35, derecha: 35 }
+  const DISTANCIA_DRIBLE = 90
+  const driblar = (direccion) => {
+    if (seleccionados.length !== 1 || seleccionados[0].lista !== 'jugadores') return
+    const jugador = escena.jugadores.find((j) => j.id === seleccionados[0].id)
+    if (!jugador || jugador.bloqueado) return
+    const anguloRad = ((jugador.rotacion || 0) + (ANGULO_DRIBLE[direccion] || 0)) * (Math.PI / 180)
+    const x2 = jugador.x + DISTANCIA_DRIBLE * Math.sin(anguloRad)
+    const y2 = jugador.y - DISTANCIA_DRIBLE * Math.cos(anguloRad)
+    actualizarEscena({
+      flechas: [
+        ...escena.flechas,
+        {
+          id: nuevoId(),
+          points: puntosOndulados(jugador.x, jugador.y, x2, y2),
+          color: jugador.color,
+          estilo: 'solido',
+          estructura: 'normal',
+          tension: 0.4,
+          tipoLinea: 'ondulada',
+          grosor: grosorDibujo,
+          origenJugadorId: jugador.id,
+          origenFiguraId: null,
+        },
+      ],
+    })
+  }
+  const jugadorSeleccionadoUnico =
+    seleccionados.length === 1 &&
+    seleccionados[0].lista === 'jugadores' &&
+    !escena.jugadores.find((j) => j.id === seleccionados[0].id)?.bloqueado
   const redimensionarFigura = (id, escala) => actualizarEscena({ figuras: escena.figuras.map((f) => (f.id === id ? { ...f, escala } : f)) })
   const redimensionarZona = (id, cambios) => actualizarEscena({ zonas: escena.zonas.map((z) => (z.id === id ? { ...z, ...cambios } : z)) })
   const redimensionarImagen = (id, cambios) => actualizarEscena({ imagenes: (escena.imagenes || []).map((im) => (im.id === id ? { ...im, ...cambios } : im)) })
@@ -410,6 +485,27 @@ const PizarraTactica = forwardRef(function PizarraTactica(
       borrarElemento(lista, elemento.id)
     } else if (herramienta === 'candado') {
       actualizarEscena({ [lista]: escena[lista].map((el) => (el.id === elemento.id ? { ...el, bloqueado: !el.bloqueado } : el)) })
+    } else if (herramienta === 'conector') {
+      // Efecto "Conectores": primer clic sobre un jugador/figura elige el
+      // origen (se marca como "seleccionado" nada más para dar feedback
+      // visual), el segundo clic sobre OTRO elemento arma el conector.
+      if ((lista !== 'jugadores' && lista !== 'figuras') || elemento.bloqueado) return
+      if (!conectorEnCurso) {
+        setConectorEnCurso({ lista, id: elemento.id })
+        setSeleccionados([{ lista, id: elemento.id }])
+      } else if (conectorEnCurso.lista === lista && conectorEnCurso.id === elemento.id) {
+        setConectorEnCurso(null)
+        setSeleccionados([])
+      } else {
+        actualizarEscena({
+          conectores: [
+            ...(escena.conectores || []),
+            { id: nuevoId(), listaA: conectorEnCurso.lista, idA: conectorEnCurso.id, listaB: lista, idB: elemento.id, color: colorDibujo },
+          ],
+        })
+        setConectorEnCurso(null)
+        setSeleccionados([])
+      }
     } else if (herramienta === 'seleccionar') {
       if (modoPetos && lista === 'jugadores' && !elemento.bloqueado) {
         actualizarEscena({ jugadores: escena.jugadores.map((j) => (j.id === elemento.id ? { ...j, color: coloresPetos[equipoPetosActivo] } : j)) })
@@ -472,6 +568,7 @@ const PizarraTactica = forwardRef(function PizarraTactica(
             forma: formaJugador,
             numero,
             mostrarNumero: mostrarNumeroJugador,
+            mostrarTrayectoria: mostrarTrayectoriaJugador,
             x: pos.x,
             y: pos.y,
           },
@@ -485,9 +582,21 @@ const PizarraTactica = forwardRef(function PizarraTactica(
       // ajustar la posición al toque, sin tener que cambiar de herramienta
       // a mano primero (spec: "poder moverlo apenas se agrega").
       const id = nuevoId()
-      actualizarEscena({ figuras: [...escena.figuras, { id, tipo: figuraEquipamiento, color: colorDibujo, x: pos.x, y: pos.y, rotacion: 0, escala: escalaFigura }] })
+      actualizarEscena({ figuras: [...escena.figuras, { id, tipo: figuraEquipamiento, color: colorDibujo, x: pos.x, y: pos.y, rotacion: 0, escala: escalaFigura, mostrarTrayectoria: mostrarTrayectoriaFigura }] })
       setHerramienta('seleccionar')
       setSeleccionados([{ lista: 'figuras', id }])
+      return
+    }
+    if (herramienta === 'resalto') {
+      const id = nuevoId()
+      actualizarEscena({ resaltos: [...(escena.resaltos || []), { id, x: pos.x, y: pos.y, color: colorDibujo }] })
+      setHerramienta('seleccionar')
+      setSeleccionados([{ lista: 'resaltos', id }])
+      return
+    }
+    if (herramienta === 'conector' && enVacio) {
+      setConectorEnCurso(null)
+      setSeleccionados([])
       return
     }
     if (herramienta === 'texto') {
@@ -672,7 +781,7 @@ const PizarraTactica = forwardRef(function PizarraTactica(
 
   const vaciarCancha = () => {
     if (!window.confirm('¿Vaciar todo el dibujo de la escena actual?')) return
-    actualizarEscena({ jugadores: [], flechas: [], figuras: [], textos: [], trazos: [], zonas: [], imagenes: [] })
+    actualizarEscena({ jugadores: [], flechas: [], figuras: [], textos: [], trazos: [], zonas: [], imagenes: [], conectores: [], resaltos: [] })
     setSeleccionados([])
   }
 
@@ -763,7 +872,7 @@ const PizarraTactica = forwardRef(function PizarraTactica(
 
   // --- Gestión de escenas (fotogramas clave de la animación) ---
   const crearEscenaDesdeActual = () => {
-    const nueva = { ...nuevaEscenaVaciaV2(), nombre: `Escena ${modelo.escenas.length + 1}`, jugadores: escena.jugadores, figuras: escena.figuras, flechas: escena.flechas, textos: escena.textos, trazos: escena.trazos, zonas: escena.zonas }
+    const nueva = { ...nuevaEscenaVaciaV2(), nombre: `Escena ${modelo.escenas.length + 1}`, jugadores: escena.jugadores, figuras: escena.figuras, flechas: escena.flechas, textos: escena.textos, trazos: escena.trazos, zonas: escena.zonas, conectores: escena.conectores, resaltos: escena.resaltos }
     const escenas = [...modelo.escenas]
     escenas.splice(escenaActivaIdx + 1, 0, nueva)
     aplicarModelo({ ...modelo, escenas })
@@ -913,6 +1022,8 @@ const PizarraTactica = forwardRef(function PizarraTactica(
           onCambiarFormaJugador={setFormaJugador}
           mostrarNumeroJugador={mostrarNumeroJugador}
           onCambiarMostrarNumeroJugador={setMostrarNumeroJugador}
+          mostrarTrayectoriaJugador={mostrarTrayectoriaJugador}
+          onCambiarMostrarTrayectoriaJugador={cambiarMostrarTrayectoriaJugador}
           coloresJugador={COLORES_JUGADOR}
           modoPetos={modoPetos}
           onCambiarModoPetos={activarModoPetos}
@@ -925,6 +1036,8 @@ const PizarraTactica = forwardRef(function PizarraTactica(
           escalaFigura={escalaFigura}
           onCambiarEscalaFigura={cambiarEscalaFigura}
           escalasFigura={ESCALAS_FIGURA}
+          mostrarTrayectoriaFigura={mostrarTrayectoriaFigura}
+          onCambiarMostrarTrayectoriaFigura={cambiarMostrarTrayectoriaFigura}
           colorDibujo={colorDibujo}
           onCambiarColorDibujo={setColorDibujo}
           paletaDibujo={PALETA_DIBUJO}
@@ -956,6 +1069,8 @@ const PizarraTactica = forwardRef(function PizarraTactica(
           onVaciarCancha={vaciarCancha}
           seleccionActiva={seleccionados.length > 0}
           seleccionMultiple={seleccionados.filter((s) => LISTAS_ALINEABLES.has(s.lista)).length >= 2}
+          jugadorSeleccionadoUnico={jugadorSeleccionadoUnico}
+          onDriblar={driblar}
           onEliminarSeleccion={eliminarSeleccion}
           onDuplicarSeleccion={duplicarSeleccion}
           onBloquearSeleccion={bloquearSeleccion}

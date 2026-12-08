@@ -10,6 +10,7 @@ export default function JugadorPopover({
   coloresJugador, colorJugador, onCambiarColorJugador,
   formaJugador, onCambiarFormaJugador,
   mostrarNumeroJugador, onCambiarMostrarNumeroJugador,
+  mostrarTrayectoriaJugador, onCambiarMostrarTrayectoriaJugador,
   modoPetos, onCambiarModoPetos, equipoPetosActivo, onCambiarEquipoPetosActivo, coloresPetos, onCambiarColorPeto,
   onElegirColor,
   onCerrar,
@@ -84,6 +85,10 @@ export default function JugadorPopover({
       <label className="mc-check">
         <input type="checkbox" checked={mostrarNumeroJugador} onChange={(e) => onCambiarMostrarNumeroJugador(e.target.checked)} /> Con número
       </label>
+      <label className="mc-check" title="Al animar, deja una estela desvaneciéndose detrás del jugador mientras se mueve">
+        <input type="checkbox" checked={mostrarTrayectoriaJugador} onChange={(e) => onCambiarMostrarTrayectoriaJugador(e.target.checked)} /> Mostrar trayectoria al animar
+      </label>
+      <p className="pizarra-popover-ayuda">Si hay jugadores seleccionados en la cancha, se aplica a esos; si no, define si la próxima ficha que coloques lo trae de entrada.</p>
     </div>
   )
 }

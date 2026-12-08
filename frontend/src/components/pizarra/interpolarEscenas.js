@@ -39,12 +39,27 @@ const buscarFlechaDeMovimiento = (flechas, lista, id) => {
 export const tieneMovimientoAutomatico = (escena) =>
   !!escena && escena.flechas.some((f) => f.origenJugadorId || f.origenFiguraId)
 
+// Muestras del camino ya recorrido (0..t) para dibujar la estela del
+// efecto "Trayectoria" — al elemento interpolado se le agrega
+// `rastroPoints` ([x1,y1,x2,y2,...], formato plano que espera Konva.Line).
+const MUESTRAS_RASTRO = 12
+
+const rastroHastaT = (puntoEnT, t) => {
+  const puntos = []
+  for (let i = 0; i <= MUESTRAS_RASTRO; i++) {
+    const { x, y } = puntoEnT((t * i) / MUESTRAS_RASTRO)
+    puntos.push(x, y)
+  }
+  return puntos
+}
+
 const moverSegunFlechas = (lista, elementos, flechas, t) =>
   elementos.map((el) => {
     const flecha = buscarFlechaDeMovimiento(flechas, lista, el.id)
     if (!flecha) return el
     const { x, y } = puntoEnPolilinea(flecha.points, t)
-    return { ...el, x, y }
+    if (!el.mostrarTrayectoria) return { ...el, x, y }
+    return { ...el, x, y, rastroPoints: rastroHastaT((tt) => puntoEnPolilinea(flecha.points, tt), t) }
   })
 
 // Anima una escena única deslizando cada jugador/pelota a lo largo de su
@@ -72,7 +87,11 @@ function interpolarListaPosicional(anterior, siguiente, t) {
     const a = mapaAnt[id]
     const b = mapaSig[id]
     if (a && b) {
-      resultado.push({ ...b, x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), rotacion: lerp(a.rotacion || 0, b.rotacion || 0, t) })
+      const x = lerp(a.x, b.x, t)
+      const y = lerp(a.y, b.y, t)
+      const rotacion = lerp(a.rotacion || 0, b.rotacion || 0, t)
+      const rastroPoints = b.mostrarTrayectoria ? rastroHastaT((tt) => ({ x: lerp(a.x, b.x, tt), y: lerp(a.y, b.y, tt) }), t) : undefined
+      resultado.push({ ...b, x, y, rotacion, ...(rastroPoints ? { rastroPoints } : {}) })
     } else if (b) {
       resultado.push({ ...b, opacity: t }) // aparece: fade in
     } else if (a) {
@@ -133,6 +152,8 @@ export function escenaInterpolada(escenas, tGlobalMs) {
         trazos: interpolarListaEstatica(anterior.trazos, siguiente.trazos, t),
         zonas: interpolarListaEstatica(anterior.zonas, siguiente.zonas, t),
         imagenes: interpolarListaEstatica(anterior.imagenes, siguiente.imagenes, t),
+        conectores: interpolarListaEstatica(anterior.conectores || [], siguiente.conectores || [], t),
+        resaltos: interpolarListaEstatica(anterior.resaltos || [], siguiente.resaltos || [], t),
       }
     }
     acumulado += duracion

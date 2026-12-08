@@ -28,6 +28,7 @@ export default function EquipamientoPopover({
   figuraEquipamiento, onCambiarFiguraEquipamiento,
   colorDibujo, onCambiarColorDibujo, paletaDibujo,
   escalaFigura, onCambiarEscalaFigura, escalasFigura,
+  mostrarTrayectoriaFigura, onCambiarMostrarTrayectoriaFigura,
   onSubirElementoPersonalizado,
   onElegirEquipamiento,
   onCerrar,
@@ -83,6 +84,10 @@ export default function EquipamientoPopover({
           ))}
         </div>
       </div>
+
+      <label className="mc-check" title="Al animar, deja una estela desvaneciéndose detrás mientras se mueve (ej. la pelota en un pase)">
+        <input type="checkbox" checked={mostrarTrayectoriaFigura} onChange={(e) => onCambiarMostrarTrayectoriaFigura(e.target.checked)} /> Mostrar trayectoria al animar
+      </label>
     </div>
   )
 }

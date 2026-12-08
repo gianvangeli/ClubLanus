@@ -5,6 +5,7 @@ import {
   Trash2, FolderOpen, Save, Copy, Clapperboard, ChevronsLeft, ArrowLeftRight,
   AlignHorizontalJustifyCenter, AlignVerticalJustifyCenter,
   AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter,
+  Link2, Sparkles, ArrowUp, ArrowUpLeft,
 } from 'lucide-react'
 import LineaPopover from './popovers/LineaPopover'
 import FormaPopover from './popovers/FormaPopover'
@@ -25,6 +26,8 @@ const HERRAMIENTAS = [
   { valor: 'figura', Icono: Package2, titulo: 'Equipamiento', popover: 'equipamiento' },
   { valor: 'texto', Icono: Type, titulo: 'Texto' },
   { valor: 'lapiz', Icono: Pencil, titulo: 'Lápiz' },
+  { valor: 'conector', Icono: Link2, titulo: 'Conector (animación): tocá dos jugadores/figuras para unirlos' },
+  { valor: 'resalto', Icono: Sparkles, titulo: 'Resalto (animación): marca un punto con un anillo que pulsa' },
   { valor: 'candado', Icono: Lock, titulo: 'Candado' },
   { valor: 'borrar', Icono: Eraser, titulo: 'Borrar' },
 ]
@@ -45,10 +48,12 @@ export default function ManualControl(props) {
   const {
     campo, herramienta, onCambiarHerramienta, onColapsar, onCambiarCampo,
     colorJugador, onCambiarColorJugador, mostrarNumeroJugador, onCambiarMostrarNumeroJugador, coloresJugador,
+    mostrarTrayectoriaJugador, onCambiarMostrarTrayectoriaJugador,
     formaJugador, onCambiarFormaJugador,
     modoPetos, onCambiarModoPetos, equipoPetosActivo, onCambiarEquipoPetosActivo, coloresPetos, onCambiarColorPeto,
     figuraEquipamiento, onCambiarFiguraEquipamiento,
     escalaFigura, onCambiarEscalaFigura, escalasFigura,
+    mostrarTrayectoriaFigura, onCambiarMostrarTrayectoriaFigura,
     colorDibujo, onCambiarColorDibujo, paletaDibujo,
     grosorDibujo, onCambiarGrosorDibujo, tamanos,
     tipoLinea, onCambiarTipoLinea, curva, onCambiarCurva, estiloLinea, onCambiarEstiloLinea,
@@ -56,6 +61,7 @@ export default function ManualControl(props) {
     formaZona, onCambiarFormaZona, punteadaZona, onCambiarPunteadaZona, patronRelleno, onCambiarPatronRelleno,
     puedeDeshacer, puedeRehacer, onDeshacer, onRehacer, onExportarImagen, onVaciarCancha,
     seleccionActiva, onEliminarSeleccion, onDuplicarSeleccion, onBloquearSeleccion,
+    jugadorSeleccionadoUnico, onDriblar,
     seleccionMultiple, onAlinearHorizontal, onAlinearVertical, onDistribuirHorizontal, onDistribuirVertical,
     onAbrirAnimacion, onAbrirJugadas,
     panelLado, onCambiarLado, onSubirImagen, onSubirElementoPersonalizado, onGuardar,
@@ -107,6 +113,8 @@ export default function ManualControl(props) {
                 onCambiarFormaJugador={onCambiarFormaJugador}
                 mostrarNumeroJugador={mostrarNumeroJugador}
                 onCambiarMostrarNumeroJugador={onCambiarMostrarNumeroJugador}
+                mostrarTrayectoriaJugador={mostrarTrayectoriaJugador}
+                onCambiarMostrarTrayectoriaJugador={onCambiarMostrarTrayectoriaJugador}
                 modoPetos={modoPetos}
                 onCambiarModoPetos={onCambiarModoPetos}
                 equipoPetosActivo={equipoPetosActivo}
@@ -149,6 +157,8 @@ export default function ManualControl(props) {
                 escalaFigura={escalaFigura}
                 onCambiarEscalaFigura={onCambiarEscalaFigura}
                 escalasFigura={escalasFigura}
+                mostrarTrayectoriaFigura={mostrarTrayectoriaFigura}
+                onCambiarMostrarTrayectoriaFigura={onCambiarMostrarTrayectoriaFigura}
                 onSubirElementoPersonalizado={onSubirElementoPersonalizado}
                 onElegirEquipamiento={cerrarPopover}
                 onCerrar={cerrarPopover}
@@ -178,6 +188,19 @@ export default function ManualControl(props) {
           <button type="button" className="mc-icono mc-icono-peligro" title="Eliminar" onClick={onEliminarSeleccion}>
             <Trash2 size={16} />
           </button>
+          {jugadorSeleccionadoUnico && (
+            <>
+              <button type="button" className="mc-icono" title="Driblar recto" onClick={() => onDriblar('recto')}>
+                <ArrowUp size={16} />
+              </button>
+              <button type="button" className="mc-icono" title="Driblar diagonal izquierda" onClick={() => onDriblar('izquierda')}>
+                <ArrowUpLeft size={16} />
+              </button>
+              <button type="button" className="mc-icono" title="Driblar diagonal derecha" onClick={() => onDriblar('derecha')}>
+                <ArrowUpRight size={16} />
+              </button>
+            </>
+          )}
           {seleccionMultiple && (
             <>
               <button type="button" className="mc-icono" title="Alinear horizontal" onClick={onAlinearHorizontal}>
