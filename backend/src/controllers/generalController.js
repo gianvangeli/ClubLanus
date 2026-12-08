@@ -1,4 +1,6 @@
 const db = require("../config/db");
+const { obtenerTemporadaActivaId } = require("../utils/temporadaActiva");
+const { obtenerDivisionPorDefectoId } = require("../utils/divisionActiva");
 
 const SEMAFORO_A_ESTADO = { verde: "good", amarillo: "warning", rojo: "critical" };
 
@@ -15,10 +17,30 @@ const PENDIENTE = { estado: "sin_datos", etiqueta: "Pendiente de definir" };
 
 const listarResumenGeneral = async (req, res) => {
   try {
+    // Mismo criterio que listarJugadores: solo entran los jugadores
+    // vinculados a la temporada Y la división elegidas (selectores
+    // globales de la barra superior), para que este resumen muestre
+    // siempre el mismo plantel que la página de Jugadores.
+    const temporadaId = req.query.temporada_id || (await obtenerTemporadaActivaId());
+    const divisionId = req.query.division_id || (await obtenerDivisionPorDefectoId());
+    const joins = [];
+    const params = [];
+    if (temporadaId) {
+      joins.push("JOIN jugador_temporada jt ON jt.jugador_id = j.id AND jt.temporada_id = ?");
+      params.push(temporadaId);
+    }
+    if (divisionId) {
+      joins.push("JOIN jugador_division jd ON jd.jugador_id = j.id AND jd.division_id = ?");
+      params.push(divisionId);
+    }
+
     const [jugadores] = await db.query(
-      `SELECT id, nombre, apellido, categoria, posicion, semaforo_psicologico, semaforo_analisis,
-              semaforo_riesgo_ia, motivo_riesgo_ia
-       FROM jugadores ORDER BY apellido, nombre`
+      `SELECT j.id, j.nombre, j.apellido, j.categoria, j.posicion, j.semaforo_psicologico, j.semaforo_analisis,
+              j.semaforo_riesgo_ia, j.motivo_riesgo_ia
+       FROM jugadores j
+       ${joins.join(" ")}
+       ORDER BY j.apellido, j.nombre`,
+      params
     );
 
     const [evaluaciones] = await db.query(

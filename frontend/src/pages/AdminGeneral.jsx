@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api, { extraerError } from '../api/client'
+import { useTemporada } from '../context/TemporadaContext'
+import { useDivision } from '../context/DivisionContext'
 import './AdminGeneral.css'
 
 // Mismas áreas especializadas de la ficha del jugador (+ el riesgo que
@@ -24,17 +26,20 @@ const ESTADO_INFO = {
 }
 
 export default function AdminGeneral() {
+  const { temporadaId } = useTemporada()
+  const { divisionId } = useDivision()
   const [jugadores, setJugadores] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
 
   useEffect(() => {
+    setCargando(true)
     api
-      .get('/general')
+      .get('/general', { params: { temporada_id: temporadaId, division_id: divisionId } })
       .then(({ data }) => setJugadores(data))
       .catch((err) => setError(extraerError(err, 'No se pudo cargar el resumen general')))
       .finally(() => setCargando(false))
-  }, [])
+  }, [temporadaId, divisionId])
 
   return (
     <div className="page">
