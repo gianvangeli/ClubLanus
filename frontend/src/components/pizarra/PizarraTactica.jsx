@@ -155,6 +155,14 @@ const PizarraTactica = forwardRef(function PizarraTactica(
   const [equipoPetosActivo, setEquipoPetosActivo] = useState('A')
   const [coloresPetos, setColoresPetos] = useState({ A: COLORES_JUGADOR[0], B: COLORES_JUGADOR[1] })
   const cambiarColorPeto = (equipo, color) => setColoresPetos((prev) => ({ ...prev, [equipo]: color }))
+  // El recoloreo de petos actúa sobre un clic de "Seleccionar" (ver
+  // onClickElemento) — si se activa el modo mientras está puesta la
+  // herramienta "Jugador", tocar una ficha existente agregaría una encima
+  // en vez de pintarla, así que se cambia de herramienta de una.
+  const activarModoPetos = (activo) => {
+    setModoPetos(activo)
+    if (activo) setHerramienta('seleccionar')
+  }
   const [patronesListos, setPatronesListos] = useState({})
 
   const asegurarPatronRayas = (color) => {
@@ -442,6 +450,17 @@ const PizarraTactica = forwardRef(function PizarraTactica(
     }
 
     if (herramienta === 'jugador') {
+      // Si el modo petos sigue activo (ej. se cambió de herramienta sin
+      // desactivarlo) y el clic cae sobre una ficha ya puesta, se pinta en
+      // vez de agregar una nueva encima — mismo radio de detección que ya
+      // usa la herramienta Línea para "nace de un jugador".
+      if (modoPetos) {
+        const jugadorTocado = escena.jugadores.find((j) => Math.hypot(j.x - pos.x, j.y - pos.y) < 16)
+        if (jugadorTocado && !jugadorTocado.bloqueado) {
+          actualizarEscena({ jugadores: escena.jugadores.map((j) => (j.id === jugadorTocado.id ? { ...j, color: coloresPetos[equipoPetosActivo] } : j)) })
+          return
+        }
+      }
       const usados = escena.jugadores.map((j) => j.numero || 0)
       const numero = usados.length ? Math.max(...usados) + 1 : 1
       actualizarEscena({
@@ -896,7 +915,7 @@ const PizarraTactica = forwardRef(function PizarraTactica(
           onCambiarMostrarNumeroJugador={setMostrarNumeroJugador}
           coloresJugador={COLORES_JUGADOR}
           modoPetos={modoPetos}
-          onCambiarModoPetos={setModoPetos}
+          onCambiarModoPetos={activarModoPetos}
           equipoPetosActivo={equipoPetosActivo}
           onCambiarEquipoPetosActivo={setEquipoPetosActivo}
           coloresPetos={coloresPetos}
