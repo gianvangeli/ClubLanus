@@ -232,7 +232,7 @@ const obtenerEjercicioTactico = async (req, res) => {
 const actualizarEjercicioTactico = async (req, res) => {
   try {
     const { id } = req.params;
-    const { titulo, fecha, descripcion, contenido_json, cantidad_jugadores, duracion_minutos, dibujo_json, dibujo_thumbnail } = req.body;
+    const { dibujo_json, dibujo_thumbnail } = req.body;
 
     const [ejercicios] = await db.query(
       "SELECT categoria, pizarra_archivo_url, video_tipo, video_url FROM ejercicios_tacticos WHERE id = ?",
@@ -249,26 +249,34 @@ const actualizarEjercicioTactico = async (req, res) => {
         ? req.body.favor_contra
         : undefined;
 
-    await db.query(
-      `UPDATE ejercicios_tacticos
-       SET titulo = COALESCE(?, titulo), fecha = ?, descripcion = ?, contenido_json = ?,
-           cantidad_jugadores = ?, duracion_minutos = ?, favor_contra = COALESCE(?, favor_contra)
-       WHERE id = ?`,
-      [
-        titulo || null,
-        fecha || null,
-        descripcion || null,
-        contenido_json !== undefined
-          ? typeof contenido_json === "string"
-            ? contenido_json
-            : JSON.stringify(contenido_json)
-          : null,
-        cantidad_jugadores || null,
-        duracion_minutos || null,
-        favorContra || null,
-        id,
-      ]
-    );
+    // Solo se actualiza el campo si realmente vino en ESTE request: el
+    // formulario de edición completo manda todos los campos, pero otros
+    // flujos (ej. subir solo el video real, o solo la pizarra) mandan
+    // nada más que eso — sin este chequeo, ese PUT parcial pisaba con
+    // NULL el resto de los datos ya cargados (título, texto, etc.).
+    const campos = [];
+    const valores = [];
+    const agregar = (columna, valor) => {
+      campos.push(`${columna} = ?`);
+      valores.push(valor);
+    };
+
+    if (req.body.titulo !== undefined) agregar("titulo", req.body.titulo || null);
+    if (req.body.fecha !== undefined) agregar("fecha", req.body.fecha || null);
+    if (req.body.descripcion !== undefined) agregar("descripcion", req.body.descripcion || null);
+    if (req.body.contenido_json !== undefined) {
+      agregar(
+        "contenido_json",
+        typeof req.body.contenido_json === "string" ? req.body.contenido_json : JSON.stringify(req.body.contenido_json)
+      );
+    }
+    if (req.body.cantidad_jugadores !== undefined) agregar("cantidad_jugadores", req.body.cantidad_jugadores || null);
+    if (req.body.duracion_minutos !== undefined) agregar("duracion_minutos", req.body.duracion_minutos || null);
+    if (favorContra !== undefined) agregar("favor_contra", favorContra);
+
+    if (campos.length > 0) {
+      await db.query(`UPDATE ejercicios_tacticos SET ${campos.join(", ")} WHERE id = ?`, [...valores, id]);
+    }
 
     // Video real: reemplaza al anterior si se sube uno nuevo (archivo o
     // link), igual criterio mutuamente-excluyente-por-reemplazo que la
