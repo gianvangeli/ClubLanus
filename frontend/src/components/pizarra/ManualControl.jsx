@@ -46,6 +46,7 @@ export default function ManualControl(props) {
     campo, herramienta, onCambiarHerramienta, onColapsar, onCambiarCampo,
     colorJugador, onCambiarColorJugador, mostrarNumeroJugador, onCambiarMostrarNumeroJugador, coloresJugador,
     formaJugador, onCambiarFormaJugador,
+    modoPetos, onCambiarModoPetos, equipoPetosActivo, onCambiarEquipoPetosActivo, coloresPetos, onCambiarColorPeto,
     figuraEquipamiento, onCambiarFiguraEquipamiento,
     escalaFigura, onCambiarEscalaFigura, escalasFigura,
     colorDibujo, onCambiarColorDibujo, paletaDibujo,
@@ -57,7 +58,7 @@ export default function ManualControl(props) {
     seleccionActiva, onEliminarSeleccion, onDuplicarSeleccion, onBloquearSeleccion,
     seleccionMultiple, onAlinearHorizontal, onAlinearVertical, onDistribuirHorizontal, onDistribuirVertical,
     onAbrirAnimacion, onAbrirJugadas,
-    panelLado, onCambiarLado, onSubirImagen, onGuardar,
+    panelLado, onCambiarLado, onSubirImagen, onSubirElementoPersonalizado, onGuardar,
   } = props
 
   const [popoverAbierto, setPopoverAbierto] = useState(null)
@@ -106,6 +107,12 @@ export default function ManualControl(props) {
                 onCambiarFormaJugador={onCambiarFormaJugador}
                 mostrarNumeroJugador={mostrarNumeroJugador}
                 onCambiarMostrarNumeroJugador={onCambiarMostrarNumeroJugador}
+                modoPetos={modoPetos}
+                onCambiarModoPetos={onCambiarModoPetos}
+                equipoPetosActivo={equipoPetosActivo}
+                onCambiarEquipoPetosActivo={onCambiarEquipoPetosActivo}
+                coloresPetos={coloresPetos}
+                onCambiarColorPeto={onCambiarColorPeto}
                 onElegirColor={cerrarPopover}
                 onCerrar={cerrarPopover}
               />
@@ -142,6 +149,7 @@ export default function ManualControl(props) {
                 escalaFigura={escalaFigura}
                 onCambiarEscalaFigura={onCambiarEscalaFigura}
                 escalasFigura={escalasFigura}
+                onSubirElementoPersonalizado={onSubirElementoPersonalizado}
                 onElegirEquipamiento={cerrarPopover}
                 onCerrar={cerrarPopover}
               />

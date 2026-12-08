@@ -21,7 +21,11 @@ const divisionesRoutes = require("./routes/divisionesRoutes");
 const app = express();
 
 app.use(cors());
-app.use(express.json());
+// Límite por defecto de express.json() es 100kb — no alcanza para
+// /pizarra-jugadas, que manda dibujo_json + miniatura (PNG en base64) como
+// JSON plano. 5MB iguala el límite de campo que ya usa uploadPizarraMiddleware
+// para el mismo tipo de dato cuando viaja como multipart.
+app.use(express.json({ limit: "5mb" }));
 app.use("/api/auth", authRoutes);
 app.use("/api/biblioteca", bibliotecaRoutes);
 app.use("/api/jugadores", jugadoresRoutes);

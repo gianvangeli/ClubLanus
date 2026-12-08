@@ -7,7 +7,7 @@ const db = require("../config/db");
 const listarJugadas = async (req, res) => {
   try {
     const [jugadas] = await db.query(
-      "SELECT id, titulo, creado_en FROM pizarra_jugadas ORDER BY creado_en DESC, id DESC"
+      "SELECT id, titulo, miniatura, creado_en FROM pizarra_jugadas ORDER BY creado_en DESC, id DESC"
     );
     res.json(jugadas);
   } catch (error) {
@@ -17,7 +17,7 @@ const listarJugadas = async (req, res) => {
 
 const crearJugada = async (req, res) => {
   try {
-    const { titulo, dibujo_json } = req.body;
+    const { titulo, dibujo_json, miniatura } = req.body;
     const creadoPor = req.usuario.id;
 
     if (!titulo || !titulo.trim()) {
@@ -33,8 +33,8 @@ const crearJugada = async (req, res) => {
     }
 
     const [result] = await db.query(
-      "INSERT INTO pizarra_jugadas (titulo, dibujo_json, creado_por) VALUES (?, ?, ?)",
-      [titulo.trim(), dibujo_json, creadoPor]
+      "INSERT INTO pizarra_jugadas (titulo, dibujo_json, miniatura, creado_por) VALUES (?, ?, ?, ?)",
+      [titulo.trim(), dibujo_json, miniatura || null, creadoPor]
     );
 
     res.status(201).json({ message: "Jugada guardada correctamente", id: result.insertId });

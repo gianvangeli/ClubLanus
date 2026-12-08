@@ -54,6 +54,10 @@
   gap: 8px;
 }
 
+.jugadas-buscador {
+  width: 100%;
+}
+
 .jugadas-lista {
   display: flex;
   flex-direction: column;
@@ -70,8 +74,23 @@
   border-radius: var(--radius-sm);
 }
 
+.jugadas-item-miniatura {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  object-fit: cover;
+}
+
+.jugadas-item-miniatura-vacia {
+  display: flex;
+}
+
 .jugadas-item-info {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 2px;
   min-width: 0;

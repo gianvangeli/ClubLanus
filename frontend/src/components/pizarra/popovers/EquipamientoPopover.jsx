@@ -28,6 +28,7 @@ export default function EquipamientoPopover({
   figuraEquipamiento, onCambiarFiguraEquipamiento,
   colorDibujo, onCambiarColorDibujo, paletaDibujo,
   escalaFigura, onCambiarEscalaFigura, escalasFigura,
+  onSubirElementoPersonalizado,
   onElegirEquipamiento,
   onCerrar,
 }) {
@@ -62,6 +63,13 @@ export default function EquipamientoPopover({
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="pizarra-popover-seccion">
+        <label className="btn btn-ghost btn-sm pizarra-subir-personalizado">
+          + Subir ícono propio
+          <input type="file" accept="image/*" hidden onChange={onSubirElementoPersonalizado} />
+        </label>
       </div>
 
       <div className="pizarra-popover-seccion">

@@ -10,6 +10,7 @@ export default function JugadorPopover({
   coloresJugador, colorJugador, onCambiarColorJugador,
   formaJugador, onCambiarFormaJugador,
   mostrarNumeroJugador, onCambiarMostrarNumeroJugador,
+  modoPetos, onCambiarModoPetos, equipoPetosActivo, onCambiarEquipoPetosActivo, coloresPetos, onCambiarColorPeto,
   onElegirColor,
   onCerrar,
 }) {
@@ -18,18 +19,46 @@ export default function JugadorPopover({
       <div className="pizarra-popover-titulo">Jugador</div>
 
       <div className="pizarra-popover-seccion">
-        <span className="pizarra-popover-label">Color</span>
+        <label className="mc-check">
+          <input type="checkbox" checked={modoPetos} onChange={(e) => onCambiarModoPetos(e.target.checked)} /> Petos, modo rápido
+        </label>
+        {modoPetos && (
+          <>
+            <p className="pizarra-popover-ayuda">Elegí el equipo activo y tocá cada jugador de la cancha para pintarlo de una.</p>
+            <div className="pizarra-popover-fila">
+              {['A', 'B'].map((equipo) => (
+                <button
+                  key={equipo}
+                  type="button"
+                  className={`mc-peto-equipo ${equipoPetosActivo === equipo ? 'activo' : ''}`}
+                  style={{ background: coloresPetos[equipo] }}
+                  onClick={() => onCambiarEquipoPetosActivo(equipo)}
+                >
+                  Equipo {equipo}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="pizarra-popover-seccion">
+        <span className="pizarra-popover-label">{modoPetos ? `Color del Equipo ${equipoPetosActivo}` : 'Color'}</span>
         <div className="mc-grilla-jugadores">
           {coloresJugador.map((c) => (
             <button
               key={c}
               type="button"
-              className={`mc-swatch-jugador ${colorJugador === c ? 'activo' : ''}`}
+              className={`mc-swatch-jugador ${(modoPetos ? coloresPetos[equipoPetosActivo] : colorJugador) === c ? 'activo' : ''}`}
               style={{ background: c }}
-              title="Agregar jugador — click en la cancha para colocarlo"
+              title={modoPetos ? `Color del Equipo ${equipoPetosActivo}` : 'Agregar jugador — click en la cancha para colocarlo'}
               onClick={() => {
-                onCambiarColorJugador(c)
-                onElegirColor?.()
+                if (modoPetos) {
+                  onCambiarColorPeto(equipoPetosActivo, c)
+                } else {
+                  onCambiarColorJugador(c)
+                  onElegirColor?.()
+                }
               }}
             />
           ))}

@@ -16,10 +16,11 @@ const tableroTieneContenido = (modelo) =>
  * Combina alta (guardar el tablero actual) y listado/carga/borrado en un
  * solo panel, en vez de dos modales separados.
  */
-export default function JugadasPanel({ modeloActual, onCargar, onCerrar }) {
+export default function JugadasPanel({ modeloActual, onCargar, onCerrar, onObtenerMiniatura }) {
   const [jugadas, setJugadas] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
+  const [busqueda, setBusqueda] = useState('')
 
   const cargarLista = () => {
     setCargando(true)
@@ -43,7 +44,8 @@ export default function JugadasPanel({ modeloActual, onCargar, onCerrar }) {
     setErrorGuardar('')
     setGuardando(true)
     try {
-      await api.post('/pizarra-jugadas', { titulo: titulo.trim(), dibujo_json: JSON.stringify(modeloActual) })
+      const miniatura = onObtenerMiniatura?.()
+      await api.post('/pizarra-jugadas', { titulo: titulo.trim(), dibujo_json: JSON.stringify(modeloActual), miniatura })
       setTitulo('')
       setFormAbierto(false)
       cargarLista()
@@ -117,6 +119,16 @@ export default function JugadasPanel({ modeloActual, onCargar, onCerrar }) {
           </form>
         )}
 
+        {!cargando && jugadas.length > 0 && (
+          <input
+            type="text"
+            className="jugadas-buscador"
+            placeholder="Buscar por nombre…"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+          />
+        )}
+
         <div className="jugadas-lista">
           {cargando && (
             <div className="empty-state">
@@ -128,8 +140,19 @@ export default function JugadasPanel({ modeloActual, onCargar, onCerrar }) {
             <p className="texto-muted">Todavía no guardaste ninguna jugada.</p>
           )}
 
-          {jugadas.map((j) => (
+          {!cargando && jugadas.length > 0 && jugadas.filter((j) => j.titulo.toLowerCase().includes(busqueda.trim().toLowerCase())).length === 0 && (
+            <p className="texto-muted">Ninguna jugada coincide con "{busqueda}".</p>
+          )}
+
+          {jugadas
+            .filter((j) => j.titulo.toLowerCase().includes(busqueda.trim().toLowerCase()))
+            .map((j) => (
             <div className="jugadas-item" key={j.id}>
+              {j.miniatura ? (
+                <img className="jugadas-item-miniatura" src={j.miniatura} alt="" />
+              ) : (
+                <div className="jugadas-item-miniatura jugadas-item-miniatura-vacia" />
+              )}
               <div className="jugadas-item-info">
                 <strong>{j.titulo}</strong>
                 <span className="texto-muted">{formatFechaHora(j.creado_en)}</span>

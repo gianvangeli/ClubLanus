@@ -240,7 +240,36 @@ function TokenJugador({ color, forma, numero, mostrarNumero }) {
   )
 }
 
-function FiguraForma({ tipo, color, rotacion }) {
+// Ícono subido por el usuario ("Elementos personalizados"): mismo
+// mecanismo de carga que ImagenElemento (no hay `use-image` instalado),
+// pero centrado en (0,0) y de tamaño fijo chico, para encajar en el mismo
+// Group escalable/rotable que ya usa el resto del equipamiento en vez del
+// pipeline de `imagenes` (que es para una sola imagen de referencia de
+// fondo, no para colocar varias veces).
+const LADO_FIGURA_PERSONALIZADA = 34
+function FiguraPersonalizada({ src }) {
+  const [img, setImg] = useState(null)
+  useEffect(() => {
+    let cancelado = false
+    const imagen = new window.Image()
+    imagen.src = src
+    imagen.onload = () => !cancelado && setImg(imagen)
+    return () => { cancelado = true }
+  }, [src])
+  if (!img) return null
+  return (
+    <ImagenKonva
+      image={img}
+      x={-LADO_FIGURA_PERSONALIZADA / 2}
+      y={-LADO_FIGURA_PERSONALIZADA / 2}
+      width={LADO_FIGURA_PERSONALIZADA}
+      height={LADO_FIGURA_PERSONALIZADA}
+    />
+  )
+}
+
+function FiguraForma({ tipo, color, rotacion, src }) {
+  if (tipo === 'personalizado') return <FiguraPersonalizada src={src} />
   return renderFiguraEquipamiento(tipo, color, rotacion)
 }
 
@@ -313,6 +342,7 @@ export default function CampoLienzo({
   onRedimensionarFigura,
   onRedimensionarZona,
   onRedimensionarImagen,
+  onRotarJugador,
 }) {
   const alto = CAMPOS[campo.tipo]?.alto ?? CAMPOS.completa.alto
   const coloresCampo = COLORES_CAMPO[campo.color] || COLORES_CAMPO.blanco
@@ -346,9 +376,11 @@ export default function CampoLienzo({
   const figuraNodosRef = useRef({})
   const zonaNodosRef = useRef({})
   const imagenNodosRef = useRef({})
+  const jugadorNodosRef = useRef({})
   const transformerFiguraRef = useRef(null)
   const transformerZonaRef = useRef(null)
   const transformerImagenRef = useRef(null)
+  const transformerJugadorRef = useRef(null)
 
   const figuraSeleccionada =
     editable && herramienta === 'seleccionar' && seleccionados.length === 1 && seleccionados[0].lista === 'figuras'
@@ -365,6 +397,14 @@ export default function CampoLienzo({
       ? (escena.imagenes || []).find((im) => im.id === seleccionados[0].id)
       : null
   const imagenSeleccionadaId = imagenSeleccionada && !imagenSeleccionada.bloqueado ? imagenSeleccionada.id : null
+  // Orientación del jugador: igual mecanismo que las figuras, pero solo
+  // rota (sin anclas de resize) — el tamaño de la ficha no es algo que se
+  // ajuste, solo hacia dónde "mira".
+  const jugadorSeleccionado =
+    editable && herramienta === 'seleccionar' && seleccionados.length === 1 && seleccionados[0].lista === 'jugadores'
+      ? escena.jugadores.find((j) => j.id === seleccionados[0].id)
+      : null
+  const jugadorSeleccionadoId = jugadorSeleccionado && !jugadorSeleccionado.bloqueado ? jugadorSeleccionado.id : null
 
   useEffect(() => {
     const tr = transformerFiguraRef.current
@@ -389,6 +429,21 @@ export default function CampoLienzo({
     tr.nodes(nodo ? [nodo] : [])
     tr.getLayer()?.batchDraw()
   }, [imagenSeleccionadaId, escena.imagenes])
+
+  useEffect(() => {
+    const tr = transformerJugadorRef.current
+    if (!tr) return
+    const nodo = jugadorSeleccionadoId ? jugadorNodosRef.current[jugadorSeleccionadoId] : null
+    tr.nodes(nodo ? [nodo] : [])
+    tr.getLayer()?.batchDraw()
+  }, [jugadorSeleccionadoId, escena.jugadores])
+
+  const finalizarTransformJugador = (j) => (e) => {
+    const nodo = e.target
+    nodo.scaleX(1)
+    nodo.scaleY(1)
+    onRotarJugador?.(j.id, nodo.rotation())
+  }
 
   const finalizarRedimensionImagen = (im) => (e) => {
     const nodo = e.target
@@ -628,7 +683,7 @@ export default function CampoLienzo({
             onTransformEnd={finalizarTransformFigura(f)}
           >
             {estaSeleccionado('figuras', f.id) && <Circle radius={18} stroke="#7a1230" strokeWidth={2} dash={[4, 3]} />}
-            <FiguraForma tipo={f.tipo} color={f.color} rotacion={f.rotacion} />
+            <FiguraForma tipo={f.tipo} color={f.color} rotacion={f.rotacion} src={f.src} />
           </Group>
         ))}
 
@@ -764,8 +819,10 @@ export default function CampoLienzo({
         {escena.jugadores.map((j) => (
           <Group
             key={j.id}
+            ref={(nodo) => { if (nodo) jugadorNodosRef.current[j.id] = nodo }}
             x={j.x}
             y={j.y}
+            rotation={j.rotacion || 0}
             opacity={op(j)}
             draggable={puedeArrastrar(j)}
             onDragEnd={(e) => onMoverElemento?.('jugadores', j.id, e.target.x(), e.target.y())}
@@ -773,6 +830,7 @@ export default function CampoLienzo({
             onMouseEnter={hoverBorrar('jugadores', j)}
             onDblClick={() => onEditarNumero?.(j)}
             onDblTap={() => onEditarNumero?.(j)}
+            onTransformEnd={finalizarTransformJugador(j)}
           >
             {estaSeleccionado('jugadores', j.id) && <Circle radius={17} stroke="#7a1230" strokeWidth={2} dash={[4, 3]} />}
             <TokenJugador
@@ -783,6 +841,18 @@ export default function CampoLienzo({
             />
           </Group>
         ))}
+
+        {editable && jugadorSeleccionadoId && (
+          <Transformer
+            ref={transformerJugadorRef}
+            rotateEnabled
+            enabledAnchors={[]}
+            borderStroke="#7a1230"
+            anchorStroke="#7a1230"
+            anchorFill="#fff"
+            rotateAnchorOffset={20}
+          />
+        )}
 
         {escena.textos.map((t) => (
           <Group key={t.id}>

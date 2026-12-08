@@ -147,6 +147,14 @@ const PizarraTactica = forwardRef(function PizarraTactica(
   const [colorJugador, setColorJugador] = useState(COLORES_JUGADOR[0])
   const [formaJugador, setFormaJugador] = useState('camiseta')
   const [mostrarNumeroJugador, setMostrarNumeroJugador] = useState(true)
+  // "Petos, modo rápido": con el modo activo, clickear un jugador ya
+  // puesto en la cancha le asigna de una el color del equipo activo (A/B)
+  // en vez de seleccionarlo — pensado para armar una formación completa
+  // sin reabrir el popover por cada ficha (ver onClickElemento).
+  const [modoPetos, setModoPetos] = useState(false)
+  const [equipoPetosActivo, setEquipoPetosActivo] = useState('A')
+  const [coloresPetos, setColoresPetos] = useState({ A: COLORES_JUGADOR[0], B: COLORES_JUGADOR[1] })
+  const cambiarColorPeto = (equipo, color) => setColoresPetos((prev) => ({ ...prev, [equipo]: color }))
   const [patronesListos, setPatronesListos] = useState({})
 
   const asegurarPatronRayas = (color) => {
@@ -276,6 +284,9 @@ const PizarraTactica = forwardRef(function PizarraTactica(
 
   const moverElemento = (lista, id, x, y) => actualizarEscena({ [lista]: escena[lista].map((el) => (el.id === id ? { ...el, x, y } : el)) })
   const rotarFigura = (id, rotacion) => actualizarEscena({ figuras: escena.figuras.map((f) => (f.id === id ? { ...f, rotacion } : f)) })
+  // Orientación del jugador (hacia dónde "mira" la ficha) — mismo patrón
+  // que rotarFigura, sobre la lista de jugadores.
+  const rotarJugador = (id, rotacion) => actualizarEscena({ jugadores: escena.jugadores.map((j) => (j.id === id ? { ...j, rotacion } : j)) })
   const redimensionarFigura = (id, escala) => actualizarEscena({ figuras: escena.figuras.map((f) => (f.id === id ? { ...f, escala } : f)) })
   const redimensionarZona = (id, cambios) => actualizarEscena({ zonas: escena.zonas.map((z) => (z.id === id ? { ...z, ...cambios } : z)) })
   const redimensionarImagen = (id, cambios) => actualizarEscena({ imagenes: (escena.imagenes || []).map((im) => (im.id === id ? { ...im, ...cambios } : im)) })
@@ -392,6 +403,10 @@ const PizarraTactica = forwardRef(function PizarraTactica(
     } else if (herramienta === 'candado') {
       actualizarEscena({ [lista]: escena[lista].map((el) => (el.id === elemento.id ? { ...el, bloqueado: !el.bloqueado } : el)) })
     } else if (herramienta === 'seleccionar') {
+      if (modoPetos && lista === 'jugadores' && !elemento.bloqueado) {
+        actualizarEscena({ jugadores: escena.jugadores.map((j) => (j.id === elemento.id ? { ...j, color: coloresPetos[equipoPetosActivo] } : j)) })
+        return
+      }
       toggleSeleccion(lista, elemento.id)
     }
   }
@@ -692,6 +707,41 @@ const PizarraTactica = forwardRef(function PizarraTactica(
     lector.readAsDataURL(archivo)
   }
 
+  // "Elementos personalizados": a diferencia de "Subir imagen" (de
+  // referencia, una sola, fondo) esto se agrega como una figura más
+  // (reutiliza escala/rotación de equipamiento) para poder colocar varias
+  // veces el mismo ícono propio. Se reescala en un canvas antes de
+  // embeberla en el JSON de la escena, para no inflar el tamaño guardado
+  // con una foto de cámara sin redimensionar.
+  const agregarElementoPersonalizado = (e) => {
+    const archivo = e.target.files?.[0]
+    e.target.value = ''
+    if (!archivo) return
+    const lector = new FileReader()
+    lector.onload = () => {
+      const imagen = new window.Image()
+      imagen.onload = () => {
+        const maxLado = 160
+        const factor = Math.min(1, maxLado / Math.max(imagen.width, imagen.height))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.max(1, Math.round(imagen.width * factor))
+        canvas.height = Math.max(1, Math.round(imagen.height * factor))
+        canvas.getContext('2d').drawImage(imagen, 0, 0, canvas.width, canvas.height)
+        const id = nuevoId()
+        actualizarEscena({
+          figuras: [
+            ...escena.figuras,
+            { id, tipo: 'personalizado', src: canvas.toDataURL('image/png'), x: ANCHO / 2, y: alto / 2, rotacion: 0, escala: escalaFigura },
+          ],
+        })
+        setHerramienta('seleccionar')
+        setSeleccionados([{ lista: 'figuras', id }])
+      }
+      imagen.src = lector.result
+    }
+    lector.readAsDataURL(archivo)
+  }
+
   // --- Gestión de escenas (fotogramas clave de la animación) ---
   const crearEscenaDesdeActual = () => {
     const nueva = { ...nuevaEscenaVaciaV2(), nombre: `Escena ${modelo.escenas.length + 1}`, jugadores: escena.jugadores, figuras: escena.figuras, flechas: escena.flechas, textos: escena.textos, trazos: escena.trazos, zonas: escena.zonas }
@@ -773,6 +823,7 @@ const PizarraTactica = forwardRef(function PizarraTactica(
               onRedimensionarFigura={redimensionarFigura}
               onRedimensionarZona={redimensionarZona}
               onRedimensionarImagen={redimensionarImagen}
+              onRotarJugador={rotarJugador}
             />
             {editorTexto && (
               <input
@@ -844,6 +895,12 @@ const PizarraTactica = forwardRef(function PizarraTactica(
           mostrarNumeroJugador={mostrarNumeroJugador}
           onCambiarMostrarNumeroJugador={setMostrarNumeroJugador}
           coloresJugador={COLORES_JUGADOR}
+          modoPetos={modoPetos}
+          onCambiarModoPetos={setModoPetos}
+          equipoPetosActivo={equipoPetosActivo}
+          onCambiarEquipoPetosActivo={setEquipoPetosActivo}
+          coloresPetos={coloresPetos}
+          onCambiarColorPeto={cambiarColorPeto}
           figuraEquipamiento={figuraEquipamiento}
           onCambiarFiguraEquipamiento={setFiguraEquipamiento}
           escalaFigura={escalaFigura}
@@ -892,6 +949,7 @@ const PizarraTactica = forwardRef(function PizarraTactica(
           panelLado={panelLado}
           onCambiarLado={() => setPanelLado((l) => (l === 'derecha' ? 'izquierda' : 'derecha'))}
           onSubirImagen={agregarImagenSubida}
+          onSubirElementoPersonalizado={agregarElementoPersonalizado}
           onGuardar={onGuardar}
         />
       )}
@@ -918,6 +976,7 @@ const PizarraTactica = forwardRef(function PizarraTactica(
           modeloActual={modelo}
           onCargar={cargarJugada}
           onCerrar={() => setPanelJugadasAbierto(false)}
+          onObtenerMiniatura={obtenerMiniatura}
         />
       )}
     </div>
