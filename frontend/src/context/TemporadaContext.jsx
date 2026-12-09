@@ -11,6 +11,10 @@ const TemporadaContext = createContext(null)
 // primera vez), cae a la que el backend marca como `activa`.
 export function TemporadaProvider({ children }) {
   const { usuario, esCuerpoTecnico } = useAuth()
+  // Cuenta restringida a una sola temporada (ver migración 064 y
+  // verificarToken en el backend, que es quien realmente garantiza esto —
+  // acá solo evitamos mostrar un selector que de última no cambia nada).
+  const restringido = !!usuario?.temporada_id
   const [temporadas, setTemporadas] = useState([])
   const [temporadaId, setTemporadaIdState] = useState(() => {
     const guardada = localStorage.getItem('temporada_id')
@@ -29,6 +33,7 @@ export function TemporadaProvider({ children }) {
       .then(({ data }) => {
         setTemporadas(data)
         setTemporadaIdState((actual) => {
+          if (restringido) return usuario.temporada_id
           if (actual && data.some((t) => t.id === actual)) return actual
           const activa = data.find((t) => t.activa)
           return activa ? activa.id : data[0]?.id || null
@@ -38,16 +43,18 @@ export function TemporadaProvider({ children }) {
       .finally(() => setCargando(false))
   }
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(cargarTemporadas, [usuario, esCuerpoTecnico])
 
   const setTemporadaId = (id) => {
+    if (restringido) return
     setTemporadaIdState(id)
     localStorage.setItem('temporada_id', String(id))
   }
 
   const value = useMemo(
-    () => ({ temporadas, temporadaId, setTemporadaId, cargando, recargarTemporadas: cargarTemporadas }),
-    [temporadas, temporadaId, cargando]
+    () => ({ temporadas, temporadaId, setTemporadaId, cargando, restringido, recargarTemporadas: cargarTemporadas }),
+    [temporadas, temporadaId, cargando, restringido]
   )
 
   return <TemporadaContext.Provider value={value}>{children}</TemporadaContext.Provider>

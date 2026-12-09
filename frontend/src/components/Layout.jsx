@@ -98,7 +98,7 @@ export default function Layout() {
 // un texto combinado tipo "4ta 2027"). Sin botón de creación: la lista es
 // fija.
 function SelectorDivision() {
-  const { divisiones, divisionId, setDivisionId, cargando } = useDivision()
+  const { divisiones, divisionId, setDivisionId, cargando, restringido } = useDivision()
 
   if (cargando || divisiones.length === 0) return null
 
@@ -108,7 +108,8 @@ function SelectorDivision() {
         className="navbar-division-select"
         value={divisionId || ''}
         onChange={(e) => setDivisionId(Number(e.target.value))}
-        title="División"
+        disabled={restringido}
+        title={restringido ? 'Esta cuenta solo tiene acceso a esta división' : 'División'}
       >
         {divisiones.map((d) => (
           <option key={d.id} value={d.id}>
@@ -126,7 +127,7 @@ function SelectorDivision() {
 // automáticamente (ver crearTemporada en el backend) — no hay que volver
 // a cargar a nadie.
 function SelectorTemporada({ esAdmin }) {
-  const { temporadas, temporadaId, setTemporadaId, cargando, recargarTemporadas } = useTemporada()
+  const { temporadas, temporadaId, setTemporadaId, cargando, restringido, recargarTemporadas } = useTemporada()
   const [creando, setCreando] = useState(false)
 
   const crearTemporada = async () => {
@@ -152,7 +153,8 @@ function SelectorTemporada({ esAdmin }) {
         className="navbar-temporada-select"
         value={temporadaId || ''}
         onChange={(e) => setTemporadaId(Number(e.target.value))}
-        title="Temporada"
+        disabled={restringido}
+        title={restringido ? 'Esta cuenta solo tiene acceso a esta temporada' : 'Temporada'}
       >
         {temporadas.map((t) => (
           <option key={t.id} value={t.id}>
@@ -160,7 +162,7 @@ function SelectorTemporada({ esAdmin }) {
           </option>
         ))}
       </select>
-      {esAdmin && (
+      {esAdmin && !restringido && (
         <button
           type="button"
           className="navbar-temporada-nueva"

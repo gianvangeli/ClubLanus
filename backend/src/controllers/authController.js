@@ -12,6 +12,10 @@ const registrarStaff = async (req, res) => {
     // Permiso independiente del rol (ver migración 060) — por default todo
     // cuerpo técnico nuevo ve Estadísticas, salvo que se indique lo contrario.
     const veEstadisticas = req.body.ve_estadisticas === false ? false : true;
+    // Restricción opcional a una sola Temporada/División (ver migración
+    // 064) — NULL (default) deja la cuenta sin restricción, igual que hoy.
+    const temporadaId = req.body.temporada_id || null;
+    const divisionId = req.body.division_id || null;
 
     if (!nombre || !email || !password || !rol) {
       return res.status(400).json({ message: "Faltan datos obligatorios" });
@@ -33,8 +37,8 @@ const registrarStaff = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const [result] = await db.query(
-      "INSERT INTO usuarios (nombre, email, password, rol, ve_estadisticas) VALUES (?, ?, ?, ?, ?)",
-      [nombre, email, hashedPassword, rol, veEstadisticas]
+      "INSERT INTO usuarios (nombre, email, password, rol, ve_estadisticas, temporada_id, division_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      [nombre, email, hashedPassword, rol, veEstadisticas, temporadaId, divisionId]
     );
 
     res.status(201).json({
@@ -76,6 +80,8 @@ const login = async (req, res) => {
         email: usuario.email,
         rol: usuario.rol,
         ve_estadisticas: !!usuario.ve_estadisticas,
+        temporada_id: usuario.temporada_id,
+        division_id: usuario.division_id,
       },
       process.env.JWT_SECRET,
       { expiresIn: "2h" }
@@ -90,6 +96,8 @@ const login = async (req, res) => {
         email: usuario.email,
         rol: usuario.rol,
         ve_estadisticas: !!usuario.ve_estadisticas,
+        temporada_id: usuario.temporada_id,
+        division_id: usuario.division_id,
       },
     });
   } catch (error) {
